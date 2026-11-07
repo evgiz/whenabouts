@@ -263,3 +263,10 @@
 "13. fredag" = { "fredag" = "weekday(fri)" }
 "mai forrige år" = { "mai forrige år" = "month(5) from ago(year, 1)" }
 "mai i fjor" = { "mai i fjor" = "month(5) from ago(year, 1)" }
+
+[grammar]
+"i i går" = { "i går" = "ago(day, 1)" }
+"fra fra mai" = { "fra mai" = "month(5)" }
+"for 0 dager siden" = {}
+"for 99999 dager siden" = {}
+"for 3 dager siden" = { "for 3 dager siden" = "ago(day, 3)" }

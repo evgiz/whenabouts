@@ -102,7 +102,9 @@ impl Phrase {
         }
         let clause = match &self.meaning {
             Meaning::Fixed(clause) => clause.clone(),
-            Meaning::Slots(clause) => fill(clause, &values).ok()?,
+            Meaning::Slots(clause) => fill(clause, &values)
+                .ok()
+                .filter(Clause::has_sensible_count)?,
         };
         Some((
             self.words.len(),
@@ -221,7 +223,9 @@ impl Slot {
                 .then(|| text.parse().ok())?
         };
         let value = match self {
-            Slot::N => digits().or_else(|| language.number(text))?,
+            Slot::N => digits()
+                .or_else(|| language.number(text))
+                .filter(|&n| n >= 1)?,
             Slot::Day => digits().filter(|_| text.len() <= 2)?,
             Slot::Month => digits().filter(|_| text.len() <= 2)?,
             Slot::Year => {

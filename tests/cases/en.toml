@@ -108,7 +108,7 @@
 "07/14/23" = { "07/14/23" = "date(07-14) from year(2023)" }
 "2023-07-14" = { "2023-07-14" = "date(07-14) from year(2023)" }
 "birthday june 3" = { "june 3" = "date(06-03)" }
-"the 3rd last month" = { "the 3rd last month" = "day(3) from ago(month, 1)" }
+"the 3rd last month" = { "3rd last month" = "day(3) from ago(month, 1)" }
 
 [years]
 "2024" = { "2024" = "year(2024)" }
@@ -152,7 +152,7 @@
 [holiday_periods]
 "spring break 2022" = { "spring break 2022" = "week(10..13) from year(2022)" }
 "christmas break" = { "christmas break" = "date(12-20..01-03)" }
-"the holiday season" = { "the holiday season" = "date(11-22..01-01)" }
+"the holiday season" = { "holiday season" = "date(11-22..01-01)" }
 
 [upper_case]
 "photos from LAST YEAR" = { "from LAST YEAR" = "ago(year, 1)" }
@@ -215,3 +215,29 @@
 "monday 17th" = { "monday 17th" = "day(17) & weekday(mon)" }
 "17th monday" = { "monday" = "weekday(mon)" }
 "may last year" = { "may last year" = "month(5) from ago(year, 1)" }
+
+[grammar]
+"in in may" = { "in may" = "month(5)" }
+"from from may" = { "from may" = "month(5)" }
+"this last week" = { "last week" = "ago(week(sun), 1)" }
+"the 90 days ago" = { "90 days ago" = "ago(day, 90)" }
+"the yesterday" = { "yesterday" = "ago(day, 1)" }
+"the 2020 election" = { "2020" = "year(2020)" }
+"the summer" = { "summer" = "month(6..8)" }
+"in the summer" = { "in the summer" = "month(6..8)" }
+"the weekend" = { "the weekend" = "weekday(sat..sun) from back(0)" }
+
+[counts]
+"0 days ago" = {}
+"1 day ago" = { "1 day ago" = "ago(day, 1)" }
+"36500 days ago" = { "36500 days ago" = "ago(day, 36500)" }
+"36501 days ago" = {}
+"5200 weeks ago" = { "5200 weeks ago" = "ago(week(sun), 5200)" }
+"5201 weeks ago" = {}
+"1200 months ago" = { "1200 months ago" = "ago(month, 1200)" }
+"1201 months ago" = {}
+"200 years ago" = { "200 years ago" = "ago(year, 200)" }
+"201 years ago" = {}
+"99999 days ago" = {}
+"the last 0 days" = {}
+"the last 3 days" = { "the last 3 days" = "last(day, 3)" }

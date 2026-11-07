@@ -165,6 +165,15 @@ impl Clause {
         (!has_day || self.levels() & (MONTH | WEEKDAY) != 0) && !self.is_modifier()
     }
 
+    /// Whether a count of units, like the 90 in "90 days ago", is sensible.
+    /// The clause itself accepts any count, so this is for a language to check.
+    pub(crate) fn has_sensible_count(&self) -> bool {
+        match self.anchor {
+            Some(Anchor::Ago(unit, n) | Anchor::Last(unit, n)) => n <= unit.max_count(),
+            _ => true,
+        }
+    }
+
     /// A word like "last" or "this" that only says which one, and has to
     /// come before what it is about.
     pub(crate) fn is_modifier(&self) -> bool {
@@ -256,6 +265,17 @@ impl Anchor {
 impl Unit {
     /// A week starting on Monday, as in ISO weeks.
     pub(crate) const WEEK: Unit = Unit::Week(Weekday::Mon);
+
+    /// The most of this unit that makes sense to count back: about a hundred
+    /// years, which is as far as dates go.
+    pub(crate) fn max_count(self) -> u32 {
+        match self {
+            Unit::Day => 36_500,
+            Unit::Week(_) => 5_200,
+            Unit::Month => 1_200,
+            Unit::Year => 200,
+        }
+    }
 
     pub(crate) fn name(self) -> &'static str {
         match self {

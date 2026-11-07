@@ -135,9 +135,12 @@ fn combine_neighbours(language: &Language, tokens: &[Token], found: Vec<Found>) 
 /// Whether two times next to each other may combine in this order. "last may"
 /// is a time, but "may last" is not: "may" is a word of its own, and "last" or
 /// "this" goes before what it is about. And "monday 17." is a time, but not
-/// "17. monday".
+/// "17. monday". A modifier goes before a name, not a relative time: "this
+/// last week" is not a time.
 fn in_order(first: &Clause, second: &Clause) -> bool {
-    !second.is_modifier() && !(first.is_bare_day() && second.has_weekday())
+    !second.is_modifier()
+        && !(first.is_bare_day() && second.has_weekday())
+        && !(first.is_modifier() && second.anchor().is_some())
 }
 
 /// Includes the longest preposition before a time in its span: "2019" → "fra 2019",
@@ -146,9 +149,19 @@ fn include_prepositions(language: &Language, tokens: &[Token], found: &mut [Foun
     let mut free_from = 0;
     for found in found {
         let before = &tokens[free_from..found.start];
+        let own = &tokens[found.start..found.end];
         let longest = language
             .prepositions
             .iter()
+            // The phrase may already start with it, like "in" in "in may".
+            .filter(|words| {
+                let starts = words.len() <= own.len()
+                    && own
+                        .iter()
+                        .zip(words.iter())
+                        .all(|(token, word)| token.text == *word);
+                !starts
+            })
             .filter(|words| {
                 words.len() <= before.len()
                     && before[before.len() - words.len()..]
