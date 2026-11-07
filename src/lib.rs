@@ -32,14 +32,17 @@
 //! ```
 
 mod clause;
+mod completion;
 mod date;
 mod detect;
 mod language;
 mod parsed;
+mod phrase;
 mod resolve;
 mod tokenize;
 
 pub use clause::{Clause, ParseClauseError};
+pub use completion::{Completion, complete};
 pub use date::{Date, date};
 pub use language::{Language, LanguageError};
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]

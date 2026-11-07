@@ -15,14 +15,8 @@ joiners = ["i", "på", ",", "-", "'"]
 "elleve" = 11
 "tolv" = 12
 
-[units]
-"dag{,en,er,ene}" = "day"
-"døgn{,et}" = "day"
-"uk{e,en,a,er,ene}" = "week"
-"måned{,en,er,ene}" = "month"
-"år{,et,ene}" = "year"
-
 [phrases]
+
 # Months
 "januar" = "month(1)"
 "{februar,feb}" = "month(2)"
@@ -35,6 +29,20 @@ joiners = ["i", "på", ",", "-", "'"]
 "{oktober,okt}" = "month(10)"
 "{november,nov}" = "month(11)"
 "{desember,des}" = "month(12)"
+
+# Month and day: "17. mai"
+"<day>. januar" = "month(1) & day(<day>)"
+"<day>. {februar,feb}" = "month(2) & day(<day>)"
+"<day>. mars" = "month(3) & day(<day>)"
+"<day>. {april,apr}" = "month(4) & day(<day>)"
+"<day>. mai" = "month(5) & day(<day>)"
+"<day>. juni" = "month(6) & day(<day>)"
+"<day>. juli" = "month(7) & day(<day>)"
+"<day>. {august,aug}" = "month(8) & day(<day>)"
+"<day>. {september,sep,sept}" = "month(9) & day(<day>)"
+"<day>. {oktober,okt}" = "month(10) & day(<day>)"
+"<day>. {november,nov}" = "month(11) & day(<day>)"
+"<day>. {desember,des}" = "month(12) & day(<day>)"
 
 # Seasons
 "våren" = "month(3..5)"
@@ -88,7 +96,7 @@ joiners = ["i", "på", ",", "-", "'"]
 "helg" = "weekday(sat..sun)"
 "{,i ,i,denne }helg{en,a}" = "weekday(sat..sun) from back(0)"
 
-# School holidays: vary by municipality and year, so the ranges are wide on purpose
+# School holidays vary by municipality and year, so ranges are wide on purpose
 "juleferie{,n}" = "date(12-20..01-03)"
 "vinterferie{,n}" = "week(8..9)"
 "høstferie{,n}" = "week(40..41)"
@@ -112,14 +120,38 @@ joiners = ["i", "på", ",", "-", "'"]
 "{i ,i}morges" = "ago(day, 0)"
 "{i ,i}kveld" = "ago(day, 0)"
 "{i ,i}går{ ,}kveld" = "ago(day, 1)"
-"{denne,dette} <unit>" = "ago(<unit>, 0)"
-"forrige <unit>" = "ago(<unit>, 1)"
-"{for ,}<n> <unit> siden" = "ago(<unit>, <n>)"
-"{de ,}siste <n> <unit>" = "last(<unit>, <n>)"
+
+# This and last
+"denne {uken,uka,uke}" = "ago(week, 0)"
+"denne {måneden,måned}" = "ago(month, 0)"
+"dette {året,år}" = "ago(year, 0)"
+"denne {dagen,dag}" = "ago(day, 0)"
+"dette {døgnet,døgn}" = "ago(day, 0)"
+"forrige {uke,uka}" = "ago(week, 1)"
+"forrige måned" = "ago(month, 1)"
+"forrige år" = "ago(year, 1)"
+"forrige {dag,døgn}" = "ago(day, 1)"
+
+# Units ago
+"{for ,}{1,en,ett} {dag,døgn} siden" = "ago(day, 1)"
+"{for ,}<n> {dager,døgn,dagene,dag,dagen,døgnet} siden" = "ago(day, <n>)"
+"{for ,}{1,en,ett} uke siden" = "ago(week, 1)"
+"{for ,}<n> {uker,ukene,uke,uken,uka} siden" = "ago(week, <n>)"
+"{for ,}{1,en,ett} måned siden" = "ago(month, 1)"
+"{for ,}<n> {måneder,månedene,måned,måneden} siden" = "ago(month, <n>)"
+"{for ,}<n> {år,årene,året} siden" = "ago(year, <n>)"
+
+# The last stretch of time up to now
+"{de ,}siste <n> {dagene,dager,døgn,dag,dagen,døgnet}" = "last(day, <n>)"
+"{de ,}siste <n> {ukene,uker,uke,uken,uka}" = "last(week, <n>)"
+"{de ,}siste <n> {månedene,måneder,måned,måneden}" = "last(month, <n>)"
+"{de ,}siste <n> {årene,år,året}" = "last(year, <n>)"
 "{den ,}siste uk{e,en,a}" = "last(week, 1)"
 "{den ,}siste måned{,en}" = "last(month, 1)"
 "{det ,}siste år{,et}" = "last(year, 1)"
 "{det ,}siste døgn{,et}" = "last(day, 1)"
+
+# Week numbers
 "uke <n>" = "week(<n>)"
 
 # Years and dates

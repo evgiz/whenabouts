@@ -50,6 +50,19 @@
   #query { position: relative; width: 100%; border: 0; background: none; outline: none; }
   #backdrop { position: absolute; inset: 0; overflow: hidden; white-space: pre; color: transparent; pointer-events: none; }
   #backdrop mark { color: transparent; border-radius: 4px; padding: 2px 0; }
+  #backdrop .ghost { color: var(--muted); opacity: 0.55; }
+
+  /* Suggestions: listed under the field, the best one also shown as ghost text. */
+  #suggestions { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 4px; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.25); cursor: default; }
+  #suggestions[hidden] { display: none; }
+  #suggestions li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+  #suggestions li[aria-selected="true"] { background: var(--cell); }
+  #suggestions .text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #suggestions .typed { color: var(--muted); }
+  #suggestions .rest { font-weight: 600; }
+  #suggestions .meaning { flex: none; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  #suggestions .hint { display: flex; justify-content: flex-start; gap: 14px; padding: 6px 10px 4px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); margin-top: 4px; cursor: default; }
+  #suggestions kbd { font: 11px var(--mono); padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--cell); }
   #examples { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 4px 2px; }
   #examples::before { content: "Try:"; color: var(--muted); font-size: 13px; }
   #examples button { border: 0; background: none; padding: 0; cursor: pointer; color: var(--muted); font-size: 13px; }
@@ -106,7 +119,9 @@
     <div class="field">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <div id="backdrop" aria-hidden="true"></div>
-      <input id="query" autocomplete="off" spellcheck="false" placeholder="Type a search query…" aria-label="Search query">
+      <input id="query" autocomplete="off" spellcheck="false" placeholder="Type a search query…" aria-label="Search query"
+             role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="both">
+      <ul id="suggestions" role="listbox" hidden></ul>
     </div>
     <div id="examples"></div>
   </div>
@@ -158,6 +173,17 @@ function parse(locale, query, today, firstYear, lastYear) {
   return JSON.parse(new TextDecoder().decode(new Uint8Array(wasm.memory.buffer, wasm.output(), len)));
 }
 
+/** Calls into the crate: the ways to finish the query, best first. */
+function complete(locale, query, today, limit) {
+  const input = new TextEncoder().encode(`${locale}\n${query}`);
+  const ptr = wasm.alloc(input.length);
+  new Uint8Array(wasm.memory.buffer, ptr, input.length).set(input);
+  const [y, m, d] = today.split("-").map(Number);
+  const len = wasm.complete(ptr, input.length, y, m, d, limit);
+  wasm.dealloc(ptr, input.length);
+  return JSON.parse(new TextDecoder().decode(new Uint8Array(wasm.memory.buffer, wasm.output(), len))).completions;
+}
+
 const $ = id => document.getElementById(id);
 const escape = text => text.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 const iso = date => date.toISOString().slice(0, 10);
@@ -168,17 +194,49 @@ const color = i => COLORS[i % COLORS.length];
 /** The tinted background and underline of the `i`th phrase. */
 const highlight = i => `background:color-mix(in srgb, ${color(i)} 18%, transparent);box-shadow:inset 0 -2px ${color(i)}`;
 
-let locale = "en";
+const SUGGESTIONS = 5;
 
-function update() {
+let locale = "en";
+/** The ways to finish the query, and which one is chosen. */
+let suggestions = [];
+let chosen = 0;
+/** Escape hides the suggestions until the query changes. */
+let dismissed = false;
+
+function update({ typing = false } = {}) {
+  if (typing) dismissed = false;
   const query = $("query").value;
   const today = $("today").value;
   if (!today) return;
   const lastYear = Number(today.slice(0, 4));
   const { error, phrases } = parse(locale, query, today, lastYear - YEARS + 1, lastYear);
+  if (typing || !suggestions.length) {
+    suggestions = query.trim() ? complete(locale, query, today, SUGGESTIONS) : [];
+    chosen = 0;
+  }
   renderMarks(query, phrases);
+  renderSuggestions(query);
   renderPhrases(error, phrases);
   renderYears(phrases, today, lastYear);
+}
+
+/** The query with the suggestion in place of what was typed. */
+const apply = (query, s) => query.slice(0, s.start) + s.text + query.slice(s.end);
+
+/** What the chosen suggestion adds after the query, if it only extends the
+ *  word being typed or starts the next one. A new word after a finished one
+ *  stays in the list: "last winter" is not pushed on to "last winter break". */
+function ghostText(query) {
+  const s = suggestions[chosen];
+  if (!s || !suggestionsOpen() || $("query").selectionStart !== query.length) return "";
+  const applied = apply(query, s).trimEnd();
+  if (!applied.toLowerCase().startsWith(query.toLowerCase())) return "";
+  const ghost = applied.slice(query.length);
+  return /^\s/.test(ghost) ? "" : ghost;
+}
+
+function suggestionsOpen() {
+  return suggestions.length > 0 && !dismissed && document.activeElement === $("query");
 }
 
 function renderMarks(query, phrases) {
@@ -188,8 +246,43 @@ function renderMarks(query, phrases) {
     html += `<mark style="${highlight(i)}">${escape(query.slice(p.start, p.end))}</mark>`;
     from = p.end;
   });
-  $("backdrop").innerHTML = html + escape(query.slice(from));
+  html += escape(query.slice(from));
+  const ghost = ghostText(query);
+  if (ghost) html += `<span class="ghost">${escape(ghost)}</span>`;
+  $("backdrop").innerHTML = html;
   syncScroll();
+}
+
+function renderSuggestions(query) {
+  const list = $("suggestions");
+  const open = suggestionsOpen();
+  list.hidden = !open;
+  $("query").setAttribute("aria-expanded", open);
+  if (!open) return;
+
+  const meaning = s => s.bounds ? range(s.bounds) : s.latest ? `repeats · ${range(s.latest)}` : "repeats";
+  list.innerHTML = suggestions.map((s, i) => {
+    // What was typed of it is muted, and the rest stands out.
+    const typed = query.slice(s.start, s.end).toLowerCase();
+    const same = s.text.toLowerCase().startsWith(typed) ? typed.length : 0;
+    return `<li role="option" data-index="${i}" aria-selected="${i === chosen}" title="score ${s.score.toFixed(2)} · ${escape(s.clause)}">
+      <span class="text"><span class="typed">${escape(s.text.slice(0, same))}</span><span class="rest">${escape(s.text.slice(same))}</span></span>
+      <span class="meaning">${meaning(s)}</span>
+    </li>`;
+  }).join("") + `<li class="hint" aria-hidden="true"><span><kbd>↑</kbd> <kbd>↓</kbd> choose</span><span><kbd>Tab</kbd> accept</span><span><kbd>Esc</kbd> close</span></li>`;
+}
+
+/** Puts the suggestion in the query, with the cursor after it. */
+function accept(index) {
+  const s = suggestions[index];
+  if (!s) return;
+  const input = $("query");
+  const query = input.value;
+  input.value = apply(query, s);
+  const cursor = s.start + s.text.length;
+  input.setSelectionRange(cursor, cursor);
+  input.focus();
+  update({ typing: true });
 }
 
 function renderPhrases(error, phrases) {
@@ -248,18 +341,43 @@ function setLocale(next) {
   $("examples").replaceChildren(...EXAMPLES[locale].map(text => {
     const button = document.createElement("button");
     button.textContent = text;
-    button.onclick = () => { $("query").value = text; update(); };
+    button.onclick = () => { $("query").value = text; update({ typing: true }); };
     return button;
   }));
   $("query").value = EXAMPLES[locale][0];
-  update();
+  update({ typing: true });
 }
 
 const now = new Date();
 $("today").value = iso(new Date(now.getTime() - now.getTimezoneOffset() * 60000));
-$("query").addEventListener("input", update);
+$("query").addEventListener("input", () => update({ typing: true }));
 for (const event of ["scroll", "keyup", "click"]) $("query").addEventListener(event, syncScroll);
-$("today").addEventListener("input", update);
+// The ghost text and list follow the cursor and focus.
+for (const event of ["focus", "blur", "click", "keyup"]) $("query").addEventListener(event, () => update());
+$("query").addEventListener("keydown", event => {
+  if (!suggestionsOpen()) return;
+  const at = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+  if (at) {
+    chosen = (chosen + at + suggestions.length) % suggestions.length;
+  } else if (event.key === "Tab" || (event.key === "ArrowRight" && ghostText($("query").value))) {
+    accept(chosen);
+  } else if (event.key === "Escape") {
+    dismissed = true;
+  } else return;
+  event.preventDefault();
+  update();
+});
+// Mouse down, not click, so the field keeps its focus.
+$("suggestions").addEventListener("mousedown", event => {
+  event.preventDefault();
+  const item = event.target.closest("li[data-index]");
+  if (item) accept(Number(item.dataset.index));
+});
+$("suggestions").addEventListener("mousemove", event => {
+  const item = event.target.closest("li[data-index]");
+  if (item && Number(item.dataset.index) !== chosen) { chosen = Number(item.dataset.index); update(); }
+});
+$("today").addEventListener("input", () => update({ typing: true }));
 $("locale").addEventListener("click", event => {
   if (event.target.dataset.locale) setLocale(event.target.dataset.locale);
 });

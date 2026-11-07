@@ -5,10 +5,10 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::LazyLock;
 
-use crate::clause::{Clause, ParseClauseError, Unit, Weekday};
-use crate::date;
+use crate::clause::{Unit, Weekday};
 use crate::parsed::UnsupportedLocale;
-use crate::tokenize::{Token, tokenize};
+use crate::phrase::Phrase;
+use crate::tokenize::tokenize;
 
 /// The words and phrases of a language, to find time expressions in queries
 /// with [`Language::parse`].
@@ -27,48 +27,12 @@ pub struct Language {
     by_first_word: HashMap<String, Vec<usize>>,
     /// The phrases that start with a slot, which may match from any word.
     slot_first: Vec<usize>,
+    /// The most words in a phrase.
+    longest_phrase: usize,
     numbers: HashMap<String, u32>,
     units: HashMap<String, Unit>,
     /// The day weeks back from now start on, like "last week".
     week_start: Weekday,
-}
-
-/// A phrase of words and slots, and the clause it means.
-#[derive(Clone)]
-pub(crate) struct Phrase {
-    words: Vec<Word>,
-    meaning: Meaning,
-    /// Only counts next to another time.
-    pub(crate) partial: bool,
-}
-
-/// What a phrase means.
-#[derive(Clone)]
-enum Meaning {
-    /// A phrase without slots always means the same.
-    Fixed(Clause),
-    /// A clause with `<slots>`, filled in from the query.
-    Slots(String),
-}
-
-/// A word of a phrase: fixed text, or a slot that reads a value.
-#[derive(Clone)]
-enum Word {
-    Text(String),
-    Slot(Slot),
-}
-
-/// A placeholder in a pattern, written `<name>`.
-#[derive(Clone, Copy)]
-enum Slot {
-    /// A count, as digits or a word: "3", "tre".
-    N,
-    Day,
-    Month,
-    Year,
-    /// A two-digit year: "23" → 2023, "95" → 1995.
-    ShortYear,
-    Unit,
 }
 
 /// The language file, as written. Tables keep their order, so later phrases
@@ -140,7 +104,12 @@ impl Language {
     /// Every section may be left out. In patterns, `jul{,en,a}` means "jul",
     /// "julen" and "jula", and the slots are `<n>`, `<day>`, `<month>`, `<year>`,
     /// `<yy>` (two-digit year) and `<unit>`. Clauses are written
-    /// `<period> from <anchor>`; see [`Clause`].
+    /// `<period> from <anchor>`; see [`Clause`](crate::Clause).
+    ///
+    /// [`Language::complete`] suggests phrases as they are written here. When
+    /// several phrases mean the same, the first one is suggested, so list
+    /// `february` before `feb`. A `<unit>` slot is read but never written, so
+    /// to suggest "3 days ago", write that phrase out: `"<n> days ago"`.
     ///
     /// ```
     /// use whenabouts::Language;
@@ -190,6 +159,7 @@ impl Language {
             phrases: Vec::new(),
             by_first_word: HashMap::new(),
             slot_first: Vec::new(),
+            longest_phrase: 0,
             numbers: HashMap::new(),
             units: HashMap::new(),
             week_start: Weekday::Mon,
@@ -221,20 +191,8 @@ impl Language {
                 let error =
                     |error: String| LanguageError::new(format!("phrase {written:?}: {error}"));
                 for form in expand(&written)? {
-                    let words = parse_words(&form).map_err(error)?;
-                    let has_slots = words.iter().any(|word| matches!(word, Word::Slot(_)));
-                    let filled =
-                        fill(&clause, &example_values()).map_err(|e| error(e.to_string()))?;
-                    let meaning = if has_slots {
-                        Meaning::Slots(clause.clone())
-                    } else {
-                        Meaning::Fixed(filled)
-                    };
-                    self.phrases.push(Phrase {
-                        words,
-                        meaning,
-                        partial,
-                    });
+                    self.phrases
+                        .push(Phrase::new(form, &clause, partial).map_err(error)?);
                 }
             }
         }
@@ -262,10 +220,15 @@ impl Language {
     fn index_phrases(&mut self) {
         self.by_first_word.clear();
         self.slot_first.clear();
+        self.longest_phrase = self.phrases.iter().map(Phrase::len).max().unwrap_or(0);
         for (i, phrase) in self.phrases.iter().enumerate() {
-            match &phrase.words[0] {
-                Word::Text(text) => self.by_first_word.entry(text.clone()).or_default().push(i),
-                Word::Slot(_) => self.slot_first.push(i),
+            match phrase.first_word() {
+                Some(text) => self
+                    .by_first_word
+                    .entry(text.to_string())
+                    .or_default()
+                    .push(i),
+                None => self.slot_first.push(i),
             }
         }
         // Words a slot can read also try the phrases that start with a slot.
@@ -282,12 +245,59 @@ impl Language {
 
     /// The phrases that may match from `word`, in order.
     pub(crate) fn phrases_from(&self, word: &str) -> impl Iterator<Item = &Phrase> {
-        let indexes = match self.by_first_word.get(word) {
-            Some(indexes) => indexes.as_slice(),
+        self.indexes_from(word).iter().map(|&i| &self.phrases[i])
+    }
+
+    fn indexes_from(&self, word: &str) -> &[usize] {
+        match self.by_first_word.get(word) {
+            Some(indexes) => indexes,
             None if is_digits(word) => &self.slot_first,
             None => &[],
+        }
+    }
+
+    /// The phrases that a query ending in `word` may be the start of, in
+    /// order, with their place in the language. While `typing` the word, it may
+    /// be just the start of a word.
+    pub(crate) fn phrases_beginning(&self, word: &str, typing: bool) -> Vec<(usize, &Phrase)> {
+        let mut indexes: Vec<usize> = if typing {
+            self.by_first_word
+                .iter()
+                .filter(|(first, _)| first.starts_with(word))
+                .flat_map(|(_, indexes)| indexes.iter().copied())
+                .chain(self.slot_first.iter().copied())
+                .collect()
+        } else {
+            self.indexes_from(word).to_vec()
         };
-        indexes.iter().map(|&i| &self.phrases[i])
+        indexes.sort_unstable();
+        indexes.dedup();
+        indexes.into_iter().map(|i| (i, &self.phrases[i])).collect()
+    }
+
+    /// Whether `word` starts one of the language's prepositions, like "in".
+    pub(crate) fn starts_preposition(&self, word: &str) -> bool {
+        self.prepositions
+            .iter()
+            .any(|preposition| preposition.first().is_some_and(|first| first == word))
+    }
+
+    /// The most words in a phrase.
+    pub(crate) fn longest_phrase(&self) -> usize {
+        self.longest_phrase
+    }
+
+    pub(crate) fn week_start(&self) -> Weekday {
+        self.week_start
+    }
+
+    /// The value of a number word like "three".
+    pub(crate) fn number(&self, word: &str) -> Option<u32> {
+        self.numbers.get(word).copied()
+    }
+
+    pub(crate) fn unit(&self, word: &str) -> Option<Unit> {
+        self.units.get(word).copied()
     }
 }
 
@@ -393,130 +403,8 @@ impl fmt::Debug for Language {
     }
 }
 
-impl Phrase {
-    /// Matches the phrase against the tokens at `start`.
-    /// Returns the number of tokens matched and the clause.
-    pub(crate) fn matches(
-        &self,
-        language: &Language,
-        tokens: &[Token],
-        start: usize,
-    ) -> Option<(usize, Clause)> {
-        let mut values = Vec::new();
-        for (i, word) in self.words.iter().enumerate() {
-            let token = tokens.get(start + i)?;
-            match word {
-                Word::Text(text) if *text == token.text => {}
-                Word::Text(_) => return None,
-                Word::Slot(slot) => values.push((*slot, slot.read(language, &token.text)?)),
-            }
-        }
-        let clause = match &self.meaning {
-            Meaning::Fixed(clause) => clause.clone(),
-            Meaning::Slots(clause) => fill(clause, &values).ok()?,
-        };
-        Some((
-            self.words.len(),
-            clause.with_week_start(language.week_start),
-        ))
-    }
-}
-
-/// Fills the slot values into a clause, e.g. `ago(<unit>, <n>)` → `ago(year, 3)`.
-fn fill(clause: &str, values: &[(Slot, String)]) -> Result<Clause, ParseClauseError> {
-    let mut clause = clause.to_string();
-    for (slot, value) in values {
-        clause = clause.replace(&format!("<{}>", slot.name()), value);
-    }
-    clause.parse()
-}
-
-impl Slot {
-    fn name(self) -> &'static str {
-        match self {
-            Slot::N => "n",
-            Slot::Day => "day",
-            Slot::Month => "month",
-            Slot::Year => "year",
-            Slot::ShortYear => "yy",
-            Slot::Unit => "unit",
-        }
-    }
-
-    fn from_name(name: &str) -> Option<Slot> {
-        use Slot::*;
-        [N, Day, Month, Year, ShortYear, Unit]
-            .into_iter()
-            .find(|slot| slot.name() == name)
-    }
-
-    /// Reads a token into this slot, if it fits.
-    fn read(self, language: &Language, text: &str) -> Option<String> {
-        let digits = || -> Option<u32> {
-            text.chars()
-                .all(|c| c.is_ascii_digit())
-                .then(|| text.parse().ok())?
-        };
-        let value = match self {
-            Slot::N => digits().or_else(|| language.numbers.get(text).copied())?,
-            Slot::Day => digits().filter(|_| text.len() <= 2)?,
-            Slot::Month => digits().filter(|_| text.len() <= 2)?,
-            Slot::Year => {
-                let years = date::FIRST.year() as u32..=date::LAST.year() as u32;
-                digits().filter(|n| text.len() == 4 && years.contains(n))?
-            }
-            Slot::ShortYear => match digits().filter(|_| text.len() == 2)? {
-                n @ 0..70 => 2000 + n,
-                n => 1900 + n,
-            },
-            Slot::Unit => return language.units.get(text).map(|unit| unit.name().to_string()),
-        };
-        Some(value.to_string())
-    }
-}
-
 fn is_digits(text: &str) -> bool {
     text.bytes().all(|byte| byte.is_ascii_digit())
-}
-
-/// Values used to check that every phrase in a file gives a valid clause.
-fn example_values() -> Vec<(Slot, String)> {
-    [
-        (Slot::N, "1"),
-        (Slot::Day, "1"),
-        (Slot::Month, "1"),
-        (Slot::Year, "2000"),
-        (Slot::ShortYear, "2000"),
-        (Slot::Unit, "year"),
-    ]
-    .into_iter()
-    .map(|(slot, value)| (slot, value.to_string()))
-    .collect()
-}
-
-/// Splits a pattern into words and `<slots>`.
-fn parse_words(pattern: &str) -> Result<Vec<Word>, String> {
-    let tokens = tokenize(pattern);
-    if tokens.is_empty() {
-        return Err("empty pattern".to_string());
-    }
-    let mut words = Vec::new();
-    let mut i = 0;
-    while i < tokens.len() {
-        if tokens[i].text == "<" {
-            let slot = tokens
-                .get(i + 1)
-                .and_then(|name| Slot::from_name(&name.text))
-                .filter(|_| tokens.get(i + 2).is_some_and(|close| close.text == ">"))
-                .ok_or_else(|| format!("invalid slot in {pattern:?}"))?;
-            words.push(Word::Slot(slot));
-            i += 3;
-        } else {
-            words.push(Word::Text(tokens[i].text.clone()));
-            i += 1;
-        }
-    }
-    Ok(words)
 }
 
 /// Expands word forms: `jul{,en,a}` → `jul`, `julen`, `jula`.
@@ -584,6 +472,9 @@ mod tests {
                 [units]
                 "yr" = "year"
 
+                [phrases]
+                "for <n> <unit> sidan" = "ago(<unit>, <n>)"
+
                 [partial]
                 "sommarn" = "month(6..8)"
                 "#,
@@ -597,8 +488,8 @@ mod tests {
                 Some(("juni og 2020", "month(6) from year(2020)")),
             ),
             (
-                "for dusin yr siden",
-                Some(("for dusin yr siden", "ago(year, 12)")),
+                "for dusin yr sidan",
+                Some(("for dusin yr sidan", "ago(year, 12)")),
             ),
             (
                 "sommarn 2020",
@@ -683,19 +574,5 @@ mod tests {
         assert!(Language::for_locale("nb").is_ok());
         assert!(Language::for_locale("nb-NO").is_ok());
         assert!(Language::for_locale("xx").is_err());
-    }
-
-    #[test]
-    fn reads_two_digit_years() {
-        let language = Language::for_locale("nb").unwrap();
-        assert_eq!(
-            Slot::ShortYear.read(language, "23").as_deref(),
-            Some("2023")
-        );
-        assert_eq!(
-            Slot::ShortYear.read(language, "95").as_deref(),
-            Some("1995")
-        );
-        assert_eq!(Slot::ShortYear.read(language, "2023"), None);
     }
 }

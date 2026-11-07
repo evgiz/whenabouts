@@ -7,6 +7,12 @@
 "photos from sept" = { "from sept" = "month(9)" }
 "hiking in march" = { "in march" = "month(3)" }
 "during may" = { "during may" = "month(5)" }
+"photos from may 17" = { "from may 17" = "date(05-17)" }
+"pictures in march 3rd" = { "in march 3rd" = "date(03-03)" }
+"hiking around jan 5" = { "around jan 5" = "date(01-05)" }
+"photos from jun 17" = { "from jun 17" = "date(06-17)" }
+"photos from may" = { "from may" = "month(5)" }
+"photos from may 2020" = { "from may 2020" = "month(5) from year(2020)" }
 "jan 2020" = { "jan 2020" = "month(1) from year(2020)" }
 
 [relative]
@@ -199,3 +205,13 @@
 "3/4 cup" = {}
 "since 2020" = { "2020" = "year(2020)" }
 "before christmas" = { "christmas" = "date(12-24..12-25)" }
+
+[order]
+"last may" = { "last may" = "month(5) from back(1)" }
+"may last" = {}
+"photos that may last forever" = {}
+"this march" = { "this march" = "month(3) from back(0)" }
+"march this" = {}
+"monday 17th" = { "monday 17th" = "day(17) & weekday(mon)" }
+"17th monday" = { "monday" = "weekday(mon)" }
+"may last year" = { "may last year" = "month(5) from ago(year, 1)" }

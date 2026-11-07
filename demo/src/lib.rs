@@ -1,7 +1,7 @@
 //! The browser demo's way into whenabouts, without any bindings generator.
 //!
 //! The page writes `"<locale>\n<query>"` into memory from [`alloc`], calls
-//! [`parse`], and reads the JSON it returns from [`output`].
+//! [`parse`] or [`complete`], and reads the JSON it returns from [`output`].
 
 use std::cell::RefCell;
 
@@ -16,6 +16,27 @@ thread_local! {
 struct Output {
     error: Option<String>,
     phrases: Vec<PhraseOutput>,
+}
+
+#[derive(Serialize)]
+struct CompletionsOutput {
+    error: Option<String>,
+    completions: Vec<CompletionOutput>,
+}
+
+#[derive(Serialize)]
+struct CompletionOutput {
+    /// The expression in full, as it would be annotated once applied.
+    text: String,
+    /// The part of the query it replaces, in UTF-16 offsets, as JavaScript counts.
+    start: usize,
+    end: usize,
+    clause: String,
+    score: f32,
+    /// The latest range up to today.
+    latest: Option<[String; 2]>,
+    /// From the first range to the last, or `None` if it repeats forever.
+    bounds: Option<[String; 2]>,
 }
 
 #[derive(Serialize)]
@@ -75,12 +96,44 @@ pub unsafe extern "C" fn parse(
     first_year: i32,
     last_year: i32,
 ) -> usize {
+    let (locale, query) = unsafe { read_input(ptr, len) };
+    store(&run(locale, query, y, m, d, first_year, last_year))
+}
+
+/// Suggests how to finish `"<locale>\n<query>"`, at most `limit` ways, with
+/// what each means as seen on `today`.
+/// Returns the length of the JSON at [`output`].
+///
+/// # Safety
+///
+/// `ptr` must point to `len` bytes of UTF-8.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn complete(
+    ptr: *const u8,
+    len: usize,
+    y: i32,
+    m: i32,
+    d: i32,
+    limit: usize,
+) -> usize {
+    let (locale, query) = unsafe { read_input(ptr, len) };
+    store(&suggest(locale, query, y, m, d, limit))
+}
+
+/// Splits the page's `"<locale>\n<query>"` input.
+///
+/// # Safety
+///
+/// `ptr` must point to `len` bytes of UTF-8.
+unsafe fn read_input<'a>(ptr: *const u8, len: usize) -> (&'a str, &'a str) {
     let input = unsafe { std::slice::from_raw_parts(ptr, len) };
     let input = std::str::from_utf8(input).unwrap_or("");
-    let (locale, query) = input.split_once('\n').unwrap_or(("en", input));
+    input.split_once('\n').unwrap_or(("en", input))
+}
 
-    let output = run(locale, query, y, m, d, first_year, last_year);
-    let json = serde_json::to_string(&output).unwrap();
+/// Keeps the JSON for the page to read, and returns its length.
+fn store(output: &impl Serialize) -> usize {
+    let json = serde_json::to_string(output).unwrap();
     OUTPUT.with_borrow_mut(|output| *output = json);
     OUTPUT.with_borrow(String::len)
 }
@@ -132,6 +185,45 @@ fn run(
     Output {
         error: None,
         phrases,
+    }
+}
+
+fn suggest(locale: &str, query: &str, y: i32, m: i32, d: i32, limit: usize) -> CompletionsOutput {
+    let (Some(today), Ok(language)) = (
+        Date::new(y as i16, m as u8, d as u8),
+        Language::for_locale(locale),
+    ) else {
+        return CompletionsOutput {
+            error: Some("invalid date or locale".to_string()),
+            completions: Vec::new(),
+        };
+    };
+
+    let utf16 = |bytes: usize| query[..bytes].encode_utf16().count();
+    let pair = |range: std::ops::RangeInclusive<Date>| {
+        [range.start().to_string(), range.end().to_string()]
+    };
+    let completions = language
+        .complete(query)
+        .take(limit)
+        .map(|completion| CompletionOutput {
+            text: completion.text().to_string(),
+            start: utf16(completion.replace().start),
+            end: utf16(completion.replace().end),
+            clause: completion.clause().to_string(),
+            score: completion.score(),
+            latest: completion
+                .clause()
+                .ranges_as_of(today)
+                .backward()
+                .next()
+                .map(pair),
+            bounds: completion.clause().bounds_as_of(today).map(pair),
+        })
+        .collect();
+    CompletionsOutput {
+        error: None,
+        completions,
     }
 }
 

@@ -36,6 +36,21 @@ assert_eq!(parsed.rest(), "pictures of cats");
 
 ```
 
+## Type-ahead completion
+
+For incomplete queries, whenabouts can do fast type-ahead completion:
+
+```rust
+
+let query = "pictures of cats last sum";
+let completions: Vec<_> = whenabouts::complete(query).take(5).collect();
+let best = completions.first().unwrap();
+
+assert_eq!(best.text(), "last summer");
+assert_eq!(best.apply(query), "pictures of cats last summer");
+
+```
+
 ## Filtering using date ranges
 
 A typical use case is to filter results by time, e.g. in a database query.
@@ -115,7 +130,7 @@ phrases, units, numbers, prepositions and similar to whenabouts clauses.
 ```toml
 [phrases]
 "yesteryear" = "ago(year, 1)"
-"<n> <unit> ago" = "ago(<unit>, <n>)"
+"<n> {days,day} ago" = "ago(day, <n>)"
 ```
 
 See existing language configurations for useful examples.

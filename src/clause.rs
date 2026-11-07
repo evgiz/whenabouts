@@ -162,8 +162,24 @@ impl Clause {
     /// "The latest" needs something to be the latest of.
     pub(crate) fn is_specific(&self) -> bool {
         let has_day = self.parts.iter().any(|part| matches!(part, Part::Day(..)));
-        let only_back = self.parts.is_empty() && matches!(self.anchor, Some(Anchor::Back(_)));
-        (!has_day || self.levels() & (MONTH | WEEKDAY) != 0) && !only_back
+        (!has_day || self.levels() & (MONTH | WEEKDAY) != 0) && !self.is_modifier()
+    }
+
+    /// A word like "last" or "this" that only says which one, and has to
+    /// come before what it is about.
+    pub(crate) fn is_modifier(&self) -> bool {
+        self.parts.is_empty() && matches!(self.anchor, Some(Anchor::Back(_)))
+    }
+
+    /// Only a day of the month, like "17.".
+    pub(crate) fn is_bare_day(&self) -> bool {
+        self.anchor.is_none() && matches!(self.parts.as_slice(), [Part::Day(..)])
+    }
+
+    pub(crate) fn has_weekday(&self) -> bool {
+        self.parts
+            .iter()
+            .any(|part| matches!(part, Part::Weekday(..)))
     }
 
     /// The clause, with weeks back from now starting on `start`.

@@ -222,3 +222,44 @@
 "mai-juni" = { "juni" = "month(6)" }
 "2010-tallet" = { "2010" = "year(2010)" }
 "vinteren 2020/2021" = { "vinteren 2020" = "month(12..2) from year(2020)", "2021" = "year(2021)" }
+
+[month_and_day]
+"15. januar" = { "15. januar" = "date(01-15)" }
+"3. februar" = { "3. februar" = "date(02-03)" }
+"3. feb" = { "3. feb" = "date(02-03)" }
+"1. mars" = { "1. mars" = "date(03-01)" }
+"30. april" = { "30. april" = "date(04-30)" }
+"30. apr" = { "30. apr" = "date(04-30)" }
+"5. juni" = { "5. juni" = "date(06-05)" }
+"7. juli" = { "7. juli" = "date(07-07)" }
+"31. august" = { "31. august" = "date(08-31)" }
+"31. aug" = { "31. aug" = "date(08-31)" }
+"9. september" = { "9. september" = "date(09-09)" }
+"9. sep" = { "9. sep" = "date(09-09)" }
+"9. sept" = { "9. sept" = "date(09-09)" }
+"24. oktober" = { "24. oktober" = "date(10-24)" }
+"24. okt" = { "24. okt" = "date(10-24)" }
+"2. november" = { "2. november" = "date(11-02)" }
+"2. nov" = { "2. nov" = "date(11-02)" }
+"24. desember" = { "24. desember" = "date(12-24)" }
+"24. des" = { "24. des" = "date(12-24)" }
+"bilder fra 15. januar 2020" = { "fra 15. januar 2020" = "date(01-15) from year(2020)" }
+"bilder fra 3. mars i fjor" = { "fra 3. mars i fjor" = "date(03-03) from ago(year, 1)" }
+
+[prepositions]
+"bilder fra mai" = { "fra mai" = "month(5)" }
+"under mai" = { "under mai" = "month(5)" }
+"bilder fra jan" = { "fra jan" = "month(1)" }
+"fra mai 2020" = { "fra mai 2020" = "month(5) from year(2020)" }
+"i mai i fjor" = { "i mai i fjor" = "month(5) from ago(year, 1)" }
+"på lucia" = { "på lucia" = "date(12-13)" }
+
+[order]
+"forrige mai" = { "forrige mai" = "month(5) from back(1)" }
+"mai forrige" = {}
+"mandag 17." = { "mandag 17." = "day(17) & weekday(mon)" }
+"17. mandag" = { "mandag" = "weekday(mon)" }
+"fredag 13." = { "fredag 13." = "day(13) & weekday(fri)" }
+"13. fredag" = { "fredag" = "weekday(fri)" }
+"mai forrige år" = { "mai forrige år" = "month(5) from ago(year, 1)" }
+"mai i fjor" = { "mai i fjor" = "month(5) from ago(year, 1)" }
