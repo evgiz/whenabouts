@@ -81,11 +81,23 @@
 "53 " = { exact = ["53 dager siden"] }
 "100 " = { exact = ["100 dager siden"] }
 "101 " = []
-"for 202" = []
+"for 150" = []
 "for 200 " = []
 "for 200 d" = ["for 200 dager siden"]
-"siste 200" = []
+"siste 150" = []
 "siste 200 d" = ["siste 200 dagene"]
+
+# Years are finished from two digits on, latest first, as seen on 2026-10-15.
+[years]
+"i 20" = ["i 2026", "i 2025", "i 2024"]
+"i 202" = ["i 2026", "i 2025", "i 2024"]
+"i 19" = ["i 1999", "i 1998", "i 1997"]
+"i 198" = { exact = ["i 1989", "i 1988", "i 1987", "i 1986", "i 1985", "i 1984", "i 1983", "i 1982", "i 1981", "i 1980"] }
+"i 203" = []
+"i 2024" = []
+"sommeren 20" = ["sommeren 2026", "sommeren 2025"]
+"mai 199" = ["mai 1999", "mai 1998"]
+"17. mai 20" = ["17. mai 2026", "17. mai 2025"]
 
 [none]
 "" = []

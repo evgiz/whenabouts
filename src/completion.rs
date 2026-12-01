@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::ops::Range;
 
 use crate::clause::Clause;
+use crate::date::Date;
 use crate::detect::Detection;
 use crate::language::Language;
 use crate::tokenize::{Token, tokenize};
@@ -22,10 +23,17 @@ const TYPED_WORDS: f32 = 0.6;
 const JOINED: f32 = 0.2;
 const SPECIFIC: f32 = 0.2;
 
-/// Finishes the time expression at the end of `query`, in English. Best first.
-/// See [`Language::complete`].
+/// Finishes the time expression at the end of `query`, in English, as seen
+/// today. Best first. See [`complete_as_of`] and [`Date::today`].
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub fn complete(query: &str) -> impl Iterator<Item = Completion> + '_ {
     Language::english().complete(query)
+}
+
+/// Finishes the time expression at the end of `query`, in English, as seen on
+/// `today`. Best first. See [`Language::complete_as_of`].
+pub fn complete_as_of(query: &str, today: Date) -> impl Iterator<Item = Completion> + '_ {
+    Language::english().complete_as_of(query, today)
 }
 
 /// A way to finish the time expression at the end of a query, from
@@ -76,8 +84,15 @@ impl Completion {
 }
 
 impl Language {
-    /// Suggests ways to finish the time expression at the end of `query`, best
-    /// first, for type-ahead.
+    /// Suggests ways to finish the time expression at the end of `query`, as
+    /// seen today. See [`Language::complete_as_of`] and [`Date::today`].
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    pub fn complete<'a>(&'a self, query: &'a str) -> impl Iterator<Item = Completion> + 'a {
+        self.complete_as_of(query, Date::today())
+    }
+
+    /// Suggests ways to finish the time expression at the end of `query`, as
+    /// seen on `today`, best first, for type-ahead.
     ///
     /// Anything the query ends with that could be the start of a phrase is
     /// completed, including one that ends in a space: "last " gives "last
@@ -94,22 +109,31 @@ impl Language {
     /// A large count is only suggested once its unit is being typed: "200 "
     /// gives nothing, "200 d" gives "200 days ago".
     ///
+    /// A year is finished from two digits on, latest first, from `today`'s year
+    /// back to 1900: "in 199" gives "in 1999" down to "in 1990".
+    ///
     /// Nothing is suggested for an empty query, for a query that is a single
     /// letter (a number is fine), or after a space that follows nothing that
     /// starts a phrase. Phrases that need a number, day or year
-    /// the query doesn't have yet are not suggested.
+    /// the query doesn't have any of yet are not suggested.
     ///
     /// ```
-    /// let en = whenabouts::Language::for_locale("en")?;
+    /// use whenabouts::{Language, date};
+    ///
+    /// let en = Language::for_locale("en")?;
     ///
     /// let query = "pictures of cats in sum";
-    /// let best = en.complete(query).next().unwrap();
+    /// let best = en.complete_as_of(query, date(2026, 10, 15)).next().unwrap();
     /// assert_eq!(best.text(), "in summer");
     /// assert_eq!(best.apply(query), "pictures of cats in summer");
     /// # Ok::<(), whenabouts::UnsupportedLocale>(())
     /// ```
-    pub fn complete<'a>(&'a self, query: &'a str) -> impl Iterator<Item = Completion> + 'a {
-        Completions::new(self, query)
+    pub fn complete_as_of<'a>(
+        &'a self,
+        query: &'a str,
+        today: Date,
+    ) -> impl Iterator<Item = Completion> + 'a {
+        Completions::new(self, query, today)
     }
 
     /// The time that ends the text at `end`, if there is one.
@@ -134,13 +158,17 @@ struct Completions<'a> {
     seen: HashSet<Clause>,
 }
 
+/// Where a suggestion comes among those with the same score: its phrase's place
+/// in the language, then its place among the ways to write that phrase.
+type Place = (usize, usize);
+
 /// A way to write a phrase that has not been read back yet.
 struct Candidate {
     /// The token the phrase starts at.
     start: usize,
     /// The phrase, without what comes before it.
     text: String,
-    phrase_index: usize,
+    place: Place,
     /// The score, apart from `JOINED`.
     base_score: f32,
 }
@@ -153,14 +181,14 @@ impl Candidate {
     }
 }
 
-/// A suggestion and where its phrase is in the language.
+/// A suggestion and its place.
 struct Ranked {
     completion: Completion,
-    phrase_index: usize,
+    place: Place,
 }
 
 impl<'a> Completions<'a> {
-    fn new(language: &'a Language, query: &'a str) -> Self {
+    fn new(language: &'a Language, query: &'a str, today: Date) -> Self {
         let mut completions = Completions {
             language,
             tail: Tail::new(query),
@@ -168,12 +196,12 @@ impl<'a> Completions<'a> {
             ready: Vec::new(),
             seen: HashSet::new(),
         };
-        completions.find_candidates();
+        completions.find_candidates(today);
         completions
     }
 
     /// Finds the phrases the end of the query could be the start of, the one that could score best last.
-    fn find_candidates(&mut self) {
+    fn find_candidates(&mut self, today: Date) {
         let Completions { language, tail, .. } = self;
         if tail.tokens.is_empty() || tail.typing_too_little() {
             return;
@@ -188,41 +216,42 @@ impl<'a> Completions<'a> {
             for (phrase_index, phrase) in
                 language.phrases_beginning(&typed[0].text, typing_first_word)
             {
-                let Some(text) = phrase.complete(language, tail.query, typed, !tail.finished)
-                else {
+                let texts = phrase.complete(language, tail.query, typed, !tail.finished, today);
+                if texts.is_empty() {
                     if let Some((len, clause)) = phrase.matches(language, &tail.tokens, start)
                         && len == typed.len()
                     {
                         meanings.insert(clause);
                     }
                     continue;
-                };
-                // A word like "last" only counts next to another time.
-                let mut specific = true;
-                if let Some((_, clause)) = phrase.matches(language, &tokenize(&text), 0) {
-                    // After "200 " the unit is a guess, so only likely ones are made.
-                    if phrase.is_count(typed.len() - 1) && !clause.has_likely_count() {
-                        continue;
-                    }
-                    specific = clause.is_specific();
-                    if !meanings.insert(clause) {
-                        continue;
-                    }
                 }
-                let base_score = tail.base_score(start, specific);
-                self.pending.push(Candidate {
-                    start,
-                    text,
-                    phrase_index,
-                    base_score,
-                });
+                for (nth, text) in texts.into_iter().enumerate() {
+                    // A word like "last" only counts next to another time.
+                    let mut specific = true;
+                    if let Some((_, clause)) = phrase.matches(language, &tokenize(&text), 0) {
+                        // After "200 " the unit is a guess, so only likely ones are made.
+                        if phrase.is_count(typed.len() - 1) && !clause.has_likely_count() {
+                            continue;
+                        }
+                        specific = clause.is_specific();
+                        if !meanings.insert(clause) {
+                            continue;
+                        }
+                    }
+                    let base_score = tail.base_score(start, specific);
+                    self.pending.push(Candidate {
+                        start,
+                        text,
+                        place: (phrase_index, nth),
+                        base_score,
+                    });
+                }
             }
         }
         self.pending.sort_by(|a, b| {
             a.max_score()
                 .total_cmp(&b.max_score())
-                .then(b.phrase_index.cmp(&a.phrase_index))
-                .then_with(|| b.text.cmp(&a.text))
+                .then(b.place.cmp(&a.place))
         });
     }
 
@@ -234,7 +263,7 @@ impl<'a> Completions<'a> {
         if self.seen.insert(completion.clause.clone()) {
             self.ready.push(Ranked {
                 completion,
-                phrase_index: candidate.phrase_index,
+                place: candidate.place,
             });
         }
     }
@@ -273,20 +302,19 @@ impl<'a> Completions<'a> {
             b.completion
                 .score
                 .total_cmp(&a.completion.score)
-                .then(a.phrase_index.cmp(&b.phrase_index))
-                .then_with(|| a.completion.text.cmp(&b.completion.text))
+                .then(a.place.cmp(&b.place))
         })
     }
 }
 
 impl Completions<'_> {
     /// Whether the ready suggestion `ready` comes before anything a candidate
-    /// with this best score and place in the language could turn into.
-    fn comes_first(&self, ready: usize, possible: f32, phrase_index: usize) -> bool {
+    /// with this best score and place could turn into.
+    fn comes_first(&self, ready: usize, possible: f32, place: Place) -> bool {
         let ready = &self.ready[ready];
         match ready.completion.score.total_cmp(&possible) {
             Ordering::Greater => true,
-            Ordering::Equal => ready.phrase_index < phrase_index,
+            Ordering::Equal => ready.place < place,
             Ordering::Less => false,
         }
     }
@@ -301,11 +329,11 @@ impl Iterator for Completions<'_> {
             let next = self
                 .pending
                 .last()
-                .map(|candidate| (candidate.max_score(), candidate.phrase_index));
+                .map(|candidate| (candidate.max_score(), candidate.place));
             match (best, next) {
                 (Some(i), next)
                     if next
-                        .is_none_or(|(possible, index)| self.comes_first(i, possible, index)) =>
+                        .is_none_or(|(possible, place)| self.comes_first(i, possible, place)) =>
                 {
                     return Some(self.ready.swap_remove(i).completion);
                 }

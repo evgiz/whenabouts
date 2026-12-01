@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use crate::clause::{Clause, ParseClauseError};
-use crate::date;
+use crate::date::{self, Date};
 use crate::language::Language;
 use crate::tokenize::{Token, tokenize};
 
@@ -117,10 +117,11 @@ impl Phrase {
         matches!(self.words.get(index), Some(Word::Slot(Slot::N)))
     }
 
-    /// This phrase written in full, if the `typed` tokens are its beginning,
-    /// with the slots as the query has them. `unfinished` is true while the
-    /// last token is still being typed, so it only has to be the start of a
-    /// word.
+    /// The ways to write this phrase in full, best first, if the `typed`
+    /// tokens are its beginning, with the slots as the query has them.
+    /// `unfinished` is true while the last token is still being typed, so it
+    /// only has to be the start of a word, or of what a slot can be finished
+    /// as.
     ///
     /// Gives nothing if the phrase is already typed in full, if it needs a
     /// number, day, year or unit the query doesn't have, or if it would only
@@ -131,9 +132,28 @@ impl Phrase {
         query: &str,
         typed: &[Token],
         unfinished: bool,
-    ) -> Option<String> {
+        today: Date,
+    ) -> Vec<String> {
+        if unfinished
+            && let Some((last, before)) = typed.split_last()
+            && let Some(Word::Slot(slot)) = self.words.get(before.len())
+        {
+            let values = slot.finish(&last.text, today);
+            if !values.is_empty() {
+                if !self.continues(language, before, false) {
+                    return Vec::new();
+                }
+                return values
+                    .iter()
+                    .filter_map(|value| self.write(query, before, Some(value)))
+                    .collect();
+            }
+        }
         self.continues(language, typed, unfinished)
-            .then(|| self.write(query, typed))?
+            .then(|| self.write(query, typed, None))
+            .flatten()
+            .into_iter()
+            .collect()
     }
 
     /// Whether the typed tokens are the beginning of this phrase, with
@@ -175,9 +195,9 @@ impl Phrase {
             && self.spans[next - 1].end == self.spans[next].start
     }
 
-    /// The phrase as written, with the slots from the query. Gives nothing if
-    /// a slot hasn't been typed.
-    fn write(&self, query: &str, typed: &[Token]) -> Option<String> {
+    /// The phrase as written, with the slots from the query, and `next` in a
+    /// slot right after what was typed. Gives nothing if a slot is left empty.
+    fn write(&self, query: &str, typed: &[Token], next: Option<&str>) -> Option<String> {
         let mut text = String::new();
         for (i, (word, span)) in self.words.iter().zip(&self.spans).enumerate() {
             if i > 0 {
@@ -185,7 +205,10 @@ impl Phrase {
             }
             match word {
                 Word::Text(_) => text.push_str(&self.display[span.clone()]),
-                Word::Slot(_) => text.push_str(&query[typed.get(i)?.span.clone()]),
+                Word::Slot(_) => match typed.get(i) {
+                    Some(token) => text.push_str(&query[token.span.clone()]),
+                    None => text.push_str(next.filter(|_| i == typed.len())?),
+                },
             }
         }
         Some(text)
@@ -218,6 +241,19 @@ impl Slot {
         [N, Day, Month, Year, ShortYear, Unit]
             .into_iter()
             .find(|slot| slot.name() == name)
+    }
+
+    /// What this slot could be when only `typed` of it is, best first. Only
+    /// years are finished, from two digits on: "199" could be 1999 down to 1990.
+    fn finish(self, typed: &str, today: Date) -> Vec<String> {
+        if self != Slot::Year || !(2..4).contains(&typed.len()) {
+            return Vec::new();
+        }
+        (date::FIRST.year()..=today.year())
+            .rev()
+            .map(|year| year.to_string())
+            .filter(|year| year.starts_with(typed))
+            .collect()
     }
 
     /// Reads a token into this slot, if it fits.

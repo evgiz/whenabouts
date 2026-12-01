@@ -123,8 +123,17 @@
 "200 d" = ["200 days ago"]
 "31 y" = ["31 years ago"]
 "2024" = []
-"last 200" = []
+"last 150" = []
 "last 200 d" = ["last 200 days"]
+
+# Years are finished from two digits on, latest first, as seen on 2026-10-15.
+[years]
+"20" = ["2026", "2025", "2024"]
+"in 202" = ["in 2026", "in 2025", "in 2024"]
+"in 199" = ["in 1999", "in 1998", "in 1997"]
+"in 203" = []
+"summer of 20" = ["summer of 2026", "summer of 2025"]
+"may 17 20" = ["may 17 2026", "may 17 2025"]
 
 [none]
 "" = []

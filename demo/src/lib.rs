@@ -204,7 +204,7 @@ fn suggest(locale: &str, query: &str, y: i32, m: i32, d: i32, limit: usize) -> C
         [range.start().to_string(), range.end().to_string()]
     };
     let completions = language
-        .complete(query)
+        .complete_as_of(query, today)
         .take(limit)
         .map(|completion| CompletionOutput {
             text: completion.text().to_string(),

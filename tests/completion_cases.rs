@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
-use whenabouts::Language;
+use whenabouts::{Language, date};
 
 /// How many suggestions `includes` looks through.
 const INCLUDES_WITHIN: usize = 20;
@@ -50,7 +50,7 @@ fn run_cases(locale: &str) {
             let expectation = Expectation::read(query, value);
             let suggestions = |count: usize| -> Vec<String> {
                 language
-                    .complete(query)
+                    .complete_as_of(query, date(2026, 10, 15))
                     .take(count)
                     .map(|completion| completion.text().to_string())
                     .collect()

@@ -99,7 +99,10 @@ fn every_suggestion_reads_back() {
         for query in sections.values().flat_map(BTreeMap::keys) {
             for end in query.char_indices().map(|(i, _)| i).chain([query.len()]) {
                 let beginning = &query[..end];
-                for completion in language.complete(beginning).collect::<Vec<_>>() {
+                for completion in language
+                    .complete_as_of(beginning, today)
+                    .collect::<Vec<_>>()
+                {
                     let applied = completion.apply(beginning);
                     let parsed = language.parse_as_of(&applied, today);
                     let found = parsed

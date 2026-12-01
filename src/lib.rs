@@ -42,7 +42,9 @@ mod resolve;
 mod tokenize;
 
 pub use clause::{Clause, ParseClauseError};
-pub use completion::{Completion, complete};
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub use completion::complete;
+pub use completion::{Completion, complete_as_of};
 pub use date::{Date, date};
 pub use language::{Language, LanguageError};
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
