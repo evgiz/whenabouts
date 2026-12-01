@@ -17,7 +17,37 @@ joiners = ["in", "of", "the", ",", "-"]
 
 [phrases]
 
-# Months
+# The order ranks suggestions: those that use as much of what was typed are
+# given in the order here, so what is searched for most comes first.
+
+# Relative to today
+"{,from }today" = "ago(day, 0)"
+"{,from }yesterday" = "ago(day, 1)"
+
+# This and last
+# Singular only: "last days" and "this years" are something else.
+"{,from ,during ,over }this week" = "ago(week, 0)"
+"{,from ,during ,over }this month" = "ago(month, 0)"
+"{,from ,during ,over }this {year,yr}" = "ago(year, 0)"
+"{,from ,during ,over }last week" = "ago(week, 1)"
+"{,from ,during ,over }last month" = "ago(month, 1)"
+"{,from ,during ,over }last {year,yr}" = "ago(year, 1)"
+"{,from ,during ,over }this {morning,afternoon,evening}" = "ago(day, 0)"
+"{,from ,during ,over }last night" = "ago(day, 1)"
+
+# Weekends: "weekends" is any, "the weekend" the latest
+"{,on ,over ,during ,at ,from }the weekend" = "weekday(sat..sun) from back(0)"
+"{,on ,over ,during ,at }weekend{,s}" = "weekday(sat..sun)"
+
+# Years
+"{,in ,from ,during ,around }<year>" = "year(<year>)"
+"{,in ,from ,during ,around }{',’}<yy>" = "year(<yy>)"
+
+# The most searched seasons
+"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }{summer,summers}" = "month(6..8)"
+"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }{winter,winters}" = "month(12..2)"
+
+# Months. "march", "may" and "jan" are other words too, so they need a preposition here.
 "{,in ,from ,during ,around }january" = "month(1)"
 "{in,during,from,around} jan" = "month(1)"
 "{,in ,from ,during ,around }{february,feb}" = "month(2)"
@@ -31,6 +61,88 @@ joiners = ["in", "of", "the", ",", "-"]
 "{,in ,from ,during ,around }{october,oct}" = "month(10)"
 "{,in ,from ,during ,around }{november,nov}" = "month(11)"
 "{,in ,from ,during ,around }{december,dec}" = "month(12)"
+
+# Other seasons
+"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }{spring,springs}" = "month(3..5)"
+"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }{autumn,autumns,falls}" = "month(9..11)"
+"{in,during} {the ,}fall" = "month(9..11)"
+
+# Popular holidays
+"{,at ,on ,from ,during ,over ,around }{christmas,xmas}" = "date(12-24..12-25)"
+"{,at ,on ,from ,during ,over ,around }{christmas,xmas} eve" = "date(12-24)"
+"{,at ,on ,from ,during ,over ,around }{christmas,xmas} day" = "date(12-25)"
+"{,at ,on ,from ,during ,over ,around }new year{'s,’s,s,}" = "date(12-31..01-01)"
+"{,at ,on ,from ,during ,over ,around }new year{'s,’s,s,} eve" = "date(12-31)"
+"{,at ,on ,from ,during ,over ,around }new year{'s,’s,s,} day" = "date(01-01)"
+"{,at ,on ,from ,during ,over ,around }easter{, weekend}" = "easter(-2..1)"
+"{,at ,on ,from ,during ,over ,around }halloween" = "date(10-31)"
+"{,at ,on ,from ,during ,over ,around }thanksgiving{, day}" = "date(11-22..11-28) & weekday(thu)"
+"{,at ,on ,from ,during ,over ,around }black friday" = "date(11-23..11-29) & weekday(fri)"
+"{,on ,from ,around }valentine{'s,’s,s}{ day,}" = "date(02-14)"
+"{,on ,from ,around }valentine day" = "date(02-14)"
+
+# Holiday periods: vary by school and year, so the ranges are wide on purpose
+"{,at ,on ,from ,during ,over ,around }christmas break" = "date(12-20..01-03)"
+"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }spring break" = "week(10..13)"
+"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }winter break" = "date(12-20..01-03)"
+"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }holiday season" = "date(11-22..01-01)"
+
+# Less searched days and years
+"{,from }tonight" = "ago(day, 0)"
+"{,from }yesterday {morning,afternoon,evening,night}" = "ago(day, 1)"
+"{,from }the day before yesterday" = "ago(day, 2)"
+"{,from }the year before last" = "ago(year, 2)"
+
+# The last stretch of time up to now
+"{,in ,from ,during ,over }{the ,}{last,past} <n> {days,day}" = "last(day, <n>)"
+"{,in ,from ,during ,over }{the ,}{last,past} <n> {weeks,week}" = "last(week, <n>)"
+"{,in ,from ,during ,over }{the ,}{last,past} <n> {months,month}" = "last(month, <n>)"
+"{,in ,from ,during ,over }{the ,}{last,past} <n> {years,year,yrs,yr}" = "last(year, <n>)"
+"{,in ,from ,during ,over }{the last,the past,past} week" = "last(week, 1)"
+"{,in ,from ,during ,over }{the last,the past,past} month" = "last(month, 1)"
+"{,in ,from ,during ,over }{the last,the past,past} year" = "last(year, 1)"
+
+# Units ago
+"{,from }{a,an,one,1} day ago" = "ago(day, 1)"
+"{,from }<n> {days,day} ago" = "ago(day, <n>)"
+"{,from }{a,an,one,1} week ago" = "ago(week, 1)"
+"{,from }<n> {weeks,week} ago" = "ago(week, <n>)"
+"{,from }{a,an,one,1} month ago" = "ago(month, 1)"
+"{,from }<n> {months,month} ago" = "ago(month, <n>)"
+"{,from }{a,an,one,1} {year,yr} ago" = "ago(year, 1)"
+"{,from }<n> {years,year,yrs,yr} ago" = "ago(year, <n>)"
+"{,from }a couple {of ,}{days,day} ago" = "ago(day, 2)"
+"{,from }a couple {of ,}{weeks,week} ago" = "ago(week, 2)"
+"{,from }a couple {of ,}{months,month} ago" = "ago(month, 2)"
+"{,from }a couple {of ,}{years,year,yrs,yr} ago" = "ago(year, 2)"
+"{,from }{a ,}fortnight ago" = "ago(week, 2)"
+
+# Weekdays
+"{,on ,from }monday{,s}" = "weekday(mon)"
+"{,on ,from }tuesday{,s}" = "weekday(tue)"
+"{,on ,from }wednesday{,s}" = "weekday(wed)"
+"{,on ,from }thursday{,s}" = "weekday(thu)"
+"{,on ,from }friday{,s}" = "weekday(fri)"
+"{,on ,from }saturday{,s}" = "weekday(sat)"
+"{,on ,from }sunday{,s}" = "weekday(sun)"
+
+# Other holidays. Some fall on a weekday within a range of dates, like the
+# third Monday of January.
+"{,at ,on ,from ,during ,over ,around }easter sunday" = "easter(0)"
+"{,at ,on ,from ,during ,over ,around }easter monday" = "easter(1)"
+"{,on ,from ,around }good friday" = "easter(-2)"
+"{,on ,from ,around }independence day" = "date(07-04)"
+"{,on ,on the ,from ,from the ,around ,around the }fourth of july" = "date(07-04)"
+"{,on ,from ,around }mother{'s,’s,s} day" = "date(05-08..05-14) & weekday(sun)"
+"{,on ,from ,around }father{'s,’s,s} day" = "date(06-15..06-21) & weekday(sun)"
+"{,on ,from ,around }{st.,st,saint} patrick{'s,’s,s} day" = "date(03-17)"
+"{,on ,from ,around }memorial day" = "date(05-25..05-31) & weekday(mon)"
+"{,on ,from ,around }labor day" = "date(09-01..09-07) & weekday(mon)"
+"{,on ,from ,around }{mlk,martin luther king} day" = "date(01-15..01-21) & weekday(mon)"
+"{,on ,from ,around }president{s',s,'s,’s,s’} day" = "date(02-15..02-21) & weekday(mon)"
+"{,on ,from ,around }maundy thursday" = "easter(-3)"
+"{,on ,from ,around }palm sunday" = "easter(-7)"
+"{,at ,on ,from ,during ,over ,around }holy week" = "easter(-7..-1)"
 
 # Month and day: "may 17", "may 17th", "17 may". "17th may" is read as a day and a month.
 "{,on ,in ,from ,during ,around }{january,jan} <day>{,st,nd,rd,th}" = "month(1) & day(<day>)"
@@ -58,118 +170,12 @@ joiners = ["in", "of", "the", ",", "-"]
 "{,on ,from ,around }<day> {november,nov}" = "month(11) & day(<day>)"
 "{,on ,from ,around }<day> {december,dec}" = "month(12) & day(<day>)"
 
-# Seasons
-"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }{spring,springs}" = "month(3..5)"
-"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }{summer,summers}" = "month(6..8)"
-"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }{autumn,autumns,falls}" = "month(9..11)"
-"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }{winter,winters}" = "month(12..2)"
-
-# Weekdays
-"{,on ,from }monday{,s}" = "weekday(mon)"
-"{,on ,from }tuesday{,s}" = "weekday(tue)"
-"{,on ,from }wednesday{,s}" = "weekday(wed)"
-"{,on ,from }thursday{,s}" = "weekday(thu)"
-"{,on ,from }friday{,s}" = "weekday(fri)"
-"{,on ,from }saturday{,s}" = "weekday(sat)"
-"{,on ,from }sunday{,s}" = "weekday(sun)"
-
-# Weekends: "weekends" is any, "the weekend" the latest
-"{,on ,over ,during ,at }weekend{,s}" = "weekday(sat..sun)"
-"{,on ,over ,during ,at ,from }the weekend" = "weekday(sat..sun) from back(0)"
-
-# Holidays
-"{,at ,on ,from ,during ,over ,around }{christmas,xmas}" = "date(12-24..12-25)"
-"{,at ,on ,from ,during ,over ,around }{christmas,xmas} eve" = "date(12-24)"
-"{,at ,on ,from ,during ,over ,around }{christmas,xmas} day" = "date(12-25)"
-"{,at ,on ,from ,during ,over ,around }new year{'s,’s,s,}" = "date(12-31..01-01)"
-"{,at ,on ,from ,during ,over ,around }new year{'s,’s,s,} eve" = "date(12-31)"
-"{,at ,on ,from ,during ,over ,around }new year{'s,’s,s,} day" = "date(01-01)"
-"{,on ,from ,around }valentine{'s,’s,s}{ day,}" = "date(02-14)"
-"{,on ,from ,around }valentine day" = "date(02-14)"
-"{,on ,from ,around }{st.,st,saint} patrick{'s,’s,s} day" = "date(03-17)"
-"{,at ,on ,from ,during ,over ,around }halloween" = "date(10-31)"
-"{,on ,from ,around }independence day" = "date(07-04)"
-"{,on ,on the ,from ,from the ,around ,around the }fourth of july" = "date(07-04)"
-"{,at ,on ,from ,during ,over ,around }easter{, weekend}" = "easter(-2..1)"
-"{,at ,on ,from ,during ,over ,around }easter sunday" = "easter(0)"
-"{,at ,on ,from ,during ,over ,around }easter monday" = "easter(1)"
-"{,on ,from ,around }good friday" = "easter(-2)"
-"{,on ,from ,around }maundy thursday" = "easter(-3)"
-"{,on ,from ,around }palm sunday" = "easter(-7)"
-"{,at ,on ,from ,during ,over ,around }holy week" = "easter(-7..-1)"
-
-# Holidays on a weekday within a range of dates, like the fourth Thursday of November
-"{,at ,on ,from ,during ,over ,around }thanksgiving{, day}" = "date(11-22..11-28) & weekday(thu)"
-"{,at ,on ,from ,during ,over ,around }black friday" = "date(11-23..11-29) & weekday(fri)"
-"{,on ,from ,around }{mlk,martin luther king} day" = "date(01-15..01-21) & weekday(mon)"
-"{,on ,from ,around }president{s',s,'s,’s,s’} day" = "date(02-15..02-21) & weekday(mon)"
-"{,on ,from ,around }memorial day" = "date(05-25..05-31) & weekday(mon)"
-"{,on ,from ,around }labor day" = "date(09-01..09-07) & weekday(mon)"
-"{,on ,from ,around }mother{'s,’s,s} day" = "date(05-08..05-14) & weekday(sun)"
-"{,on ,from ,around }father{'s,’s,s} day" = "date(06-15..06-21) & weekday(sun)"
-
-# Holiday periods: vary by school and year, so the ranges are wide on purpose
-"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }spring break" = "week(10..13)"
-"{,at ,on ,from ,during ,over ,around }christmas break" = "date(12-20..01-03)"
-"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }winter break" = "date(12-20..01-03)"
-"{,in ,in the ,from ,from the ,during ,during the ,over ,over the ,around ,around the }holiday season" = "date(11-22..01-01)"
-
-# Relative to today
-"{,from }today" = "ago(day, 0)"
-"{,from }tonight" = "ago(day, 0)"
-"{,from }yesterday" = "ago(day, 1)"
-"{,from }yesterday {morning,afternoon,evening,night}" = "ago(day, 1)"
-"{,from }the day before yesterday" = "ago(day, 2)"
-"{,from }the year before last" = "ago(year, 2)"
-
-# This and last
-# Singular only: "last days" and "this years" are something else.
-"{,from ,during ,over }this week" = "ago(week, 0)"
-"{,from ,during ,over }this month" = "ago(month, 0)"
-"{,from ,during ,over }this {year,yr}" = "ago(year, 0)"
-"{,from ,during ,over }this {morning,afternoon,evening}" = "ago(day, 0)"
-"{,from ,during ,over }last week" = "ago(week, 1)"
-"{,from ,during ,over }last month" = "ago(month, 1)"
-"{,from ,during ,over }last {year,yr}" = "ago(year, 1)"
-"{,from ,during ,over }last night" = "ago(day, 1)"
-
-# Units ago
-"{,from }{a,an,one,1} day ago" = "ago(day, 1)"
-"{,from }<n> {days,day} ago" = "ago(day, <n>)"
-"{,from }{a,an,one,1} week ago" = "ago(week, 1)"
-"{,from }<n> {weeks,week} ago" = "ago(week, <n>)"
-"{,from }{a,an,one,1} month ago" = "ago(month, 1)"
-"{,from }<n> {months,month} ago" = "ago(month, <n>)"
-"{,from }{a,an,one,1} {year,yr} ago" = "ago(year, 1)"
-"{,from }<n> {years,year,yrs,yr} ago" = "ago(year, <n>)"
-"{,from }a couple {of ,}{days,day} ago" = "ago(day, 2)"
-"{,from }a couple {of ,}{weeks,week} ago" = "ago(week, 2)"
-"{,from }a couple {of ,}{months,month} ago" = "ago(month, 2)"
-"{,from }a couple {of ,}{years,year,yrs,yr} ago" = "ago(year, 2)"
-"{,from }{a ,}fortnight ago" = "ago(week, 2)"
-
-# The last stretch of time up to now
-"{,in ,from ,during ,over }{the ,}{last,past} <n> {days,day}" = "last(day, <n>)"
-"{,in ,from ,during ,over }{the ,}{last,past} <n> {weeks,week}" = "last(week, <n>)"
-"{,in ,from ,during ,over }{the ,}{last,past} <n> {months,month}" = "last(month, <n>)"
-"{,in ,from ,during ,over }{the ,}{last,past} <n> {years,year,yrs,yr}" = "last(year, <n>)"
-"{,in ,from ,during ,over }{the last,the past,past} week" = "last(week, 1)"
-"{,in ,from ,during ,over }{the last,the past,past} month" = "last(month, 1)"
-"{,in ,from ,during ,over }{the last,the past,past} year" = "last(year, 1)"
-
-# Week numbers
+# Week numbers and dates
 "{,in ,from ,during ,around }week <n>" = "week(<n>)"
-
-# Years and dates
-"{,in ,from ,during ,around }<year>" = "year(<year>)"
-"{,in ,from ,during ,around }{',’}<yy>" = "year(<yy>)"
 "{,on ,on the ,from ,from the ,around ,around the }<day>{st,nd,rd,th}" = "day(<day>)"
 "{,on ,from ,around }<month>/<day>/<year>" = "month(<month>) & day(<day>) from year(<year>)"
 "{,on ,from ,around }<month>/<day>/<yy>" = "month(<month>) & day(<day>) from year(<yy>)"
 "{,on ,in ,from ,during ,around }<year>-<month>-<day>" = "month(<month>) & day(<day>) from year(<year>)"
-
-# Ambiguous words, with a preposition
-"{in,during} {the ,}fall" = "month(9..11)"
 
 [partial]
 "{march,mar}" = "month(3)"

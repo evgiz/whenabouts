@@ -104,11 +104,27 @@
 "saturday last w" = ["saturday last week"]
 
 [prepositions]
-"cats in " = ["in january", "in february", "in march"]
-"pictures from " = ["from january", "from february", "from march"]
+"cats in " = ["in summer", "in winter", "in january"]
+"pictures from " = ["from today", "from yesterday", "from this week"]
 "hiking from ma" = ["from march", "from may"]
 "in the sum" = ["in the summer"]
 "on frid" = ["on friday"]
+
+# What is searched for most comes first.
+[ranking]
+"3 " = ["3 days ago", "3 weeks ago", "3 months ago", "3 years ago"]
+"in s" = ["in summer", "in september"]
+"th" = ["this week", "this month", "this year"]
+"to" = ["today"]
+
+# A large count is only suggested once its unit is being typed.
+[counts]
+"200 " = []
+"200 d" = ["200 days ago"]
+"31 y" = ["31 years ago"]
+"2024" = []
+"last 200" = []
+"last 200 d" = ["last 200 days"]
 
 [none]
 "" = []
@@ -127,5 +143,4 @@
 
 # What should work but doesn't yet. These are not run.
 [todo]
-"pictures fr" = ["friday"]
 "ma" = ["march", "may"]

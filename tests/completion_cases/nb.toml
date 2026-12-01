@@ -25,7 +25,7 @@
 "tirs" = ["tirsdag"]
 "lørd" = ["lørdag"]
 "søn" = ["søndag"]
-"hel" = ["helg", "helgen"]
+"hel" = ["helgen", "helg"]
 "påsk" = ["påske"]
 "bilder fra påsk" = ["fra påske"]
 
@@ -38,7 +38,7 @@
 "forr" = ["forrige uke"]
 "forrige ja" = ["forrige januar"]
 "bilder fra forrige ja" = ["fra forrige januar"]
-"denne " = ["denne helgen", "denne uken", "denne måneden"]
+"denne " = ["denne uken", "denne måneden", "denne helgen"]
 "denne u" = ["denne uken"]
 "denne uke" = ["denne uken"]
 "dette " = ["dette året"]
@@ -61,10 +61,31 @@
 "bilder fra hytta i fj" = ["i fjor"]
 
 [prepositions]
-"bilder fra " = ["fra januar", "fra februar", "fra mars"]
+"bilder fra " = ["fra i dag", "fra i går", "fra i fjor"]
 "i sommerf" = { exact = ["i sommerferien"] }
 # "i" doesn't go with a weekday, so it is not part of the suggestion.
 "i søn" = ["søndag"]
+
+# What is searched for most comes first.
+[ranking]
+"i " = ["i dag", "i går", "i fjor", "i år"]
+"i d" = ["i dag", "i desember"]
+"i f" = ["i fjor", "i forrige uke"]
+"i h" = ["i helgen", "i høst"]
+"i m" = ["i mars", "i mai"]
+"i s" = ["i sommer", "i september"]
+
+# A large count is only suggested once its unit is being typed.
+[counts]
+"52 " = { exact = ["52 dager siden", "52 uker siden"] }
+"53 " = { exact = ["53 dager siden"] }
+"100 " = { exact = ["100 dager siden"] }
+"101 " = []
+"for 202" = []
+"for 200 " = []
+"for 200 d" = ["for 200 dager siden"]
+"siste 200" = []
+"siste 200 d" = ["siste 200 dagene"]
 
 [none]
 "" = []

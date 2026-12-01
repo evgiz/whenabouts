@@ -91,6 +91,9 @@ impl Language {
     /// input: use [`Completion::score`] to cut them off. Each meaning is
     /// suggested once.
     ///
+    /// A large count is only suggested once its unit is being typed: "200 "
+    /// gives nothing, "200 d" gives "200 days ago".
+    ///
     /// Nothing is suggested for an empty query, for a query that is a single
     /// letter (a number is fine), or after a space that follows nothing that
     /// starts a phrase. Phrases that need a number, day or year
@@ -197,6 +200,10 @@ impl<'a> Completions<'a> {
                 // A word like "last" only counts next to another time.
                 let mut specific = true;
                 if let Some((_, clause)) = phrase.matches(language, &tokenize(&text), 0) {
+                    // After "200 " the unit is a guess, so only likely ones are made.
+                    if phrase.is_count(typed.len() - 1) && !clause.has_likely_count() {
+                        continue;
+                    }
                     specific = clause.is_specific();
                     if !meanings.insert(clause) {
                         continue;

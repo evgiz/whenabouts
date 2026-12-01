@@ -112,6 +112,11 @@ impl Phrase {
         ))
     }
 
+    /// Whether the word at `index` is a count.
+    pub(crate) fn is_count(&self, index: usize) -> bool {
+        matches!(self.words.get(index), Some(Word::Slot(Slot::N)))
+    }
+
     /// This phrase written in full, if the `typed` tokens are its beginning,
     /// with the slots as the query has them. `unfinished` is true while the
     /// last token is still being typed, so it only has to be the start of a

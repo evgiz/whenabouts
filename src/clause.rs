@@ -174,6 +174,15 @@ impl Clause {
         }
     }
 
+    /// Whether a count of units is likely to be searched for, so that it can be
+    /// suggested before the unit is typed.
+    pub(crate) fn has_likely_count(&self) -> bool {
+        match self.anchor {
+            Some(Anchor::Ago(unit, n) | Anchor::Last(unit, n)) => n <= unit.max_likely_count(),
+            _ => true,
+        }
+    }
+
     /// A word like "last" or "this" that only says which one, and has to
     /// come before what it is about.
     pub(crate) fn is_modifier(&self) -> bool {
@@ -274,6 +283,16 @@ impl Unit {
             Unit::Week(_) => 5_200,
             Unit::Month => 1_200,
             Unit::Year => 200,
+        }
+    }
+
+    /// The most of this unit that people are likely to count back.
+    fn max_likely_count(self) -> u32 {
+        match self {
+            Unit::Day => 100,
+            Unit::Week(_) => 52,
+            Unit::Month => 36,
+            Unit::Year => 30,
         }
     }
 
