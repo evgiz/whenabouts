@@ -18,8 +18,7 @@ impl Language {
         let tokens = tokenize(query);
 
         let found = find_phrases(self, &tokens);
-        let mut found = combine_neighbours(self, &tokens, found);
-        include_prepositions(self, &tokens, &mut found);
+        let found = combine_neighbours(self, &tokens, found);
 
         found
             .into_iter()
@@ -46,10 +45,9 @@ fn find_phrases(language: &Language, tokens: &[Token]) -> Vec<Found> {
     let mut found = Vec::new();
     let mut start = 0;
     while start < tokens.len() {
-        let longest = longest_phrase_at(language, tokens, start)
-            .map(|longest| longer_after_preposition(language, tokens, start, longest));
-
-        match longest {
+        match longest_phrase_at(language, tokens, start)
+            .filter(|longest| !is_overtaken(language, tokens, longest))
+        {
             Some(longest) => {
                 start = longest.end;
                 found.push(longest);
@@ -77,32 +75,13 @@ fn longest_phrase_at(language: &Language, tokens: &[Token], start: usize) -> Opt
         .max_by_key(|found| found.end)
 }
 
-/// A phrase that starts with a preposition, like "from may", must not take a
-/// word from a longer phrase that starts after the preposition: "from may 17"
-/// is "may 17" with "from" in front, not "from may" and a stray "17". Gives
-/// `found` unless that is the case.
-fn longer_after_preposition(
-    language: &Language,
-    tokens: &[Token],
-    start: usize,
-    found: Found,
-) -> Found {
-    let after = |words: &&Vec<String>| {
-        let rest = &tokens[start..];
-        rest.len() > words.len()
-            && words
-                .iter()
-                .zip(rest)
-                .all(|(word, token)| *word == token.text)
-    };
-    language
-        .prepositions
-        .iter()
-        .filter(after)
-        .filter_map(|words| longest_phrase_at(language, tokens, start + words.len()))
-        .filter(|longer| longer.end > found.end)
-        .max_by_key(|longer| longer.end)
-        .unwrap_or(found)
+/// Whether a phrase starting at a word inside `found` reaches further, like
+/// "winter holiday" in "from the winter holiday".
+fn is_overtaken(language: &Language, tokens: &[Token], found: &Found) -> bool {
+    (found.start + 1..found.end)
+        .filter(|&start| !tokens[start].text.starts_with(char::is_numeric))
+        .filter_map(|start| longest_phrase_at(language, tokens, start))
+        .any(|later| later.end > found.end)
 }
 
 /// Combines times next to each other: "mai" + "i fjor" → May last year.
@@ -141,37 +120,4 @@ fn in_order(first: &Clause, second: &Clause) -> bool {
     !second.is_modifier()
         && !(first.is_bare_day() && second.has_weekday())
         && !(first.is_modifier() && second.anchor().is_some())
-}
-
-/// Includes the longest preposition before a time in its span: "2019" → "fra 2019",
-/// "summer" → "in the summer".
-fn include_prepositions(language: &Language, tokens: &[Token], found: &mut [Found]) {
-    let mut free_from = 0;
-    for found in found {
-        let before = &tokens[free_from..found.start];
-        let own = &tokens[found.start..found.end];
-        let longest = language
-            .prepositions
-            .iter()
-            // The phrase may already start with it, like "in" in "in may".
-            .filter(|words| {
-                let starts = words.len() <= own.len()
-                    && own
-                        .iter()
-                        .zip(words.iter())
-                        .all(|(token, word)| token.text == *word);
-                !starts
-            })
-            .filter(|words| {
-                words.len() <= before.len()
-                    && before[before.len() - words.len()..]
-                        .iter()
-                        .zip(words.iter())
-                        .all(|(token, word)| token.text == *word)
-            })
-            .map(Vec::len)
-            .max();
-        found.start -= longest.unwrap_or(0);
-        free_from = found.end;
-    }
 }

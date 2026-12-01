@@ -10,7 +10,7 @@ use crate::language::Language;
 use crate::tokenize::{Token, tokenize};
 
 /// How many tokens before a phrase are read along with it: enough for a time
-/// it joins, the word between, and a preposition.
+/// it joins and the word between.
 const CONTEXT_TOKENS: usize = 12;
 
 /// How many characters a query that is a single word needs before it is completed, unless it is a number.
@@ -41,7 +41,7 @@ pub struct Completion {
 
 impl Completion {
     /// The bytes of the query this replaces: the expression as far as it has
-    /// been typed, with any preposition and time it joins.
+    /// been typed, with any time it joins.
     #[must_use]
     pub fn replace(&self) -> Range<usize> {
         self.replace.clone()
@@ -185,15 +185,6 @@ impl<'a> Completions<'a> {
             for (phrase_index, phrase) in
                 language.phrases_beginning(&typed[0].text, typing_first_word)
             {
-                // A phrase that starts with a preposition, like "from may", is not
-                // suggested for the preposition alone: it says nothing about the time.
-                if typed.len() == 1
-                    && phrase
-                        .first_word()
-                        .is_some_and(|word| language.starts_preposition(word))
-                {
-                    continue;
-                }
                 let Some(text) = phrase.complete(language, tail.query, typed, !tail.finished)
                 else {
                     if let Some((len, clause)) = phrase.matches(language, &tail.tokens, start)

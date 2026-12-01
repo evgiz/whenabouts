@@ -60,11 +60,16 @@
 "påske i f" = ["påske i fjor"]
 "bilder fra hytta i fj" = ["i fjor"]
 
+[prepositions]
+"bilder fra " = ["fra januar", "fra februar", "fra mars"]
+"i sommerf" = { exact = ["i sommerferien"] }
+# "i" doesn't go with a weekday, so it is not part of the suggestion.
+"i søn" = ["søndag"]
+
 [none]
 "" = []
 "   " = []
 "a" = []
 "j" = []
 "bilder av katter" = []
-"bilder fra " = []
 "xyz" = []

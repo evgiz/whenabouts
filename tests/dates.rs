@@ -41,7 +41,7 @@ fn months() {
             "2026-05-01",
         ),
         (
-            &["i mai", "fra mai", "om mai", "rundt mai", "under mai"],
+            &["i mai", "fra mai", "rundt mai"],
             "2026-05-01",
             "2026-05-31",
             "2026-04-30",

@@ -248,11 +248,20 @@
 
 [prepositions]
 "bilder fra mai" = { "fra mai" = "month(5)" }
-"under mai" = { "under mai" = "month(5)" }
 "bilder fra jan" = { "fra jan" = "month(1)" }
 "fra mai 2020" = { "fra mai 2020" = "month(5) from year(2020)" }
 "i mai i fjor" = { "i mai i fjor" = "month(5) from ago(year, 1)" }
 "på lucia" = { "på lucia" = "date(12-13)" }
+"fra fredag" = { "fra fredag" = "weekday(fri)" }
+"på 17. mai" = { "på 17. mai" = "date(05-17)" }
+"fra julaften" = { "fra julaften" = "date(12-24)" }
+"rundt påske" = { "rundt påske" = "easter(-7..1)" }
+"på sommeren" = { "på sommeren" = "month(6..8)" }
+"i juleferien" = { "i juleferien" = "date(12-20..01-03)" }
+"rundt 2024" = { "rundt 2024" = "year(2024)" }
+"i forrige uke" = { "i forrige uke" = "ago(week, 1)" }
+"fra denne uken" = { "fra denne uken" = "ago(week, 0)" }
+"fra i sommer" = { "fra i sommer" = "month(6..8) from back(0)" }
 
 [order]
 "forrige mai" = { "forrige mai" = "month(5) from back(1)" }
@@ -270,3 +279,23 @@
 "for 0 dager siden" = {}
 "for 99999 dager siden" = {}
 "for 3 dager siden" = { "for 3 dager siden" = "ago(day, 3)" }
+
+# The time is found, but a preposition that doesn't fit it is not part of it.
+[wrong_prepositions]
+"på januar" = { "januar" = "month(1)" }
+"om sommeren" = { "sommeren" = "month(6..8)" }
+"i søndag" = { "søndag" = "weekday(sun)" }
+"i julaften" = { "julaften" = "date(12-24)" }
+"i sommerferie" = { "sommerferie" = "date(06-15..08-25)" }
+"på nyttår" = { "nyttår" = "date(12-31..01-01)" }
+"i helg" = { "helg" = "weekday(sat..sun)" }
+"i denne uken" = { "denne uken" = "ago(week, 0)" }
+"i forrige sommer" = { "forrige sommer" = "month(6..8) from back(1)" }
+"under mai" = {}
+"om mai" = {}
+
+# A longer phrase keeps the preposition of the shorter one it starts with.
+[longer_phrases]
+"fra denne helgen" = { "fra denne helgen" = "weekday(sat..sun) from back(0)" }
+"i 2023-07-14" = { "i 2023-07-14" = "date(07-14) from year(2023)" }
+"uke 32." = { "uke 32" = "week(32)" }

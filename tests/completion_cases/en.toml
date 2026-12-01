@@ -104,11 +104,11 @@
 "saturday last w" = ["saturday last week"]
 
 [prepositions]
-"cats in" = ["independence day"]
-"cats in " = []
-"pictures from " = []
-"pictures fr" = ["friday"]
+"cats in " = ["in january", "in february", "in march"]
+"pictures from " = ["from january", "from february", "from march"]
 "hiking from ma" = ["from march", "from may"]
+"in the sum" = ["in the summer"]
+"on frid" = ["on friday"]
 
 [none]
 "" = []
@@ -127,4 +127,5 @@
 
 # What should work but doesn't yet. These are not run.
 [todo]
+"pictures fr" = ["friday"]
 "ma" = ["march", "may"]

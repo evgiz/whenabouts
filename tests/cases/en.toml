@@ -241,3 +241,26 @@
 "99999 days ago" = {}
 "the last 0 days" = {}
 "the last 3 days" = { "the last 3 days" = "last(day, 3)" }
+
+[prepositions]
+"from friday" = { "from friday" = "weekday(fri)" }
+"at christmas" = { "at christmas" = "date(12-24..12-25)" }
+"over the summer" = { "over the summer" = "month(6..8)" }
+"around 2019" = { "around 2019" = "year(2019)" }
+"during this week" = { "during this week" = "ago(week(sun), 0)" }
+"at the weekend" = { "at the weekend" = "weekday(sat..sun) from back(0)" }
+
+# The time is found, but a preposition that doesn't fit it is not part of it.
+[wrong_prepositions]
+"in the september" = { "september" = "month(9)" }
+"on 2019" = { "2019" = "year(2019)" }
+"in friday" = { "friday" = "weekday(fri)" }
+"in christmas" = { "christmas" = "date(12-24..12-25)" }
+"on summer" = { "summer" = "month(6..8)" }
+
+# A longer phrase keeps the preposition of the shorter one it starts with.
+[longer_phrases]
+"over christmas eve" = { "over christmas eve" = "date(12-24)" }
+"in spring break" = { "in spring break" = "week(10..13)" }
+"in 2023-07-14" = { "in 2023-07-14" = "date(07-14) from year(2023)" }
+"may 3 days ago" = { "may 3" = "date(05-03)" }

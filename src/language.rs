@@ -8,7 +8,6 @@ use std::sync::LazyLock;
 use crate::clause::{Unit, Weekday};
 use crate::parsed::UnsupportedLocale;
 use crate::phrase::Phrase;
-use crate::tokenize::tokenize;
 
 /// The words and phrases of a language, to find time expressions in queries
 /// with [`Language::parse`].
@@ -18,8 +17,6 @@ use crate::tokenize::tokenize;
 /// [`Language::from_toml`].
 #[derive(Clone)]
 pub struct Language {
-    /// Words that may come before a time, like "i" in "i mai", each as its tokens.
-    pub(crate) prepositions: Vec<Vec<String>>,
     /// Words allowed between two times that belong together, like "i" in "mai i 2020".
     pub(crate) joiners: Vec<String>,
     phrases: Vec<Phrase>,
@@ -39,7 +36,6 @@ pub struct Language {
 /// win ties the same way every time.
 struct File {
     week_start: Option<String>,
-    prepositions: Vec<String>,
     joiners: Vec<String>,
     numbers: Vec<(String, u32)>,
     units: Vec<(String, String)>,
@@ -84,7 +80,6 @@ impl Language {
     ///
     /// ```toml
     /// week_start = "mon"                # the day weeks start on, for "forrige uke"; mon by default
-    /// prepositions = ["i", "i løpet av"] # may come before a time: "i mai", "i løpet av 2019"
     /// joiners = ["i", ","]              # allowed between two times that belong together: "mai i 2020"
     ///
     /// [numbers]                         # words read by the <n> slot
@@ -94,7 +89,7 @@ impl Language {
     /// "uke{,n,a}" = "week"
     ///
     /// [phrases]                         # pattern = clause
-    /// "jul{,en,a}" = "date(12-24..12-26)"
+    /// "{,i }jul{,en,a}" = "date(12-24..12-26)"
     /// "for <n> <unit> siden" = "ago(<unit>, <n>)"
     ///
     /// [partial]                         # only counts next to another time: "mai" in "mai 2020"
@@ -102,7 +97,8 @@ impl Language {
     /// ```
     ///
     /// Every section may be left out. In patterns, `jul{,en,a}` means "jul",
-    /// "julen" and "jula", and the slots are `<n>`, `<day>`, `<month>`, `<year>`,
+    /// "julen" and "jula". Words like prepositions are part of the pattern:
+    /// `{,i }mai` is "mai" and "i mai". The slots are `<n>`, `<day>`, `<month>`, `<year>`,
     /// `<yy>` (two-digit year) and `<unit>`. Clauses are written
     /// `<period> from <anchor>`; see [`Clause`](crate::Clause).
     ///
@@ -115,9 +111,8 @@ impl Language {
     /// use whenabouts::Language;
     ///
     /// let mini = Language::from_toml(r#"
-    ///     prepositions = ["in"]
     ///     [phrases]
-    ///     "{christmas,xmas}" = "date(12-25)"
+    ///     "{,in }{christmas,xmas}" = "date(12-25)"
     ///     "<year>" = "year(<year>)"
     /// "#)?;
     /// let parsed = mini.parse("presents in xmas 2019");
@@ -154,7 +149,6 @@ impl Language {
     /// A language without any words.
     fn empty() -> Language {
         Language {
-            prepositions: Vec::new(),
             joiners: Vec::new(),
             phrases: Vec::new(),
             by_first_word: HashMap::new(),
@@ -173,17 +167,6 @@ impl Language {
                 LanguageError::new(format!("week_start: unknown weekday {start:?}"))
             })?;
         }
-        let prepositions = file.prepositions.iter().map(|words| {
-            let tokens: Vec<_> = tokenize(words)
-                .into_iter()
-                .map(|token| token.text)
-                .collect();
-            (!tokens.is_empty())
-                .then_some(tokens)
-                .ok_or_else(|| LanguageError::new(format!("preposition {words:?}: empty")))
-        });
-        self.prepositions
-            .extend(prepositions.collect::<Result<Vec<_>, _>>()?);
         self.joiners.extend(file.joiners);
 
         for (section, partial) in [(file.phrases, false), (file.partial, true)] {
@@ -275,13 +258,6 @@ impl Language {
         indexes.into_iter().map(|i| (i, &self.phrases[i])).collect()
     }
 
-    /// Whether `word` starts one of the language's prepositions, like "in".
-    pub(crate) fn starts_preposition(&self, word: &str) -> bool {
-        self.prepositions
-            .iter()
-            .any(|preposition| preposition.first().is_some_and(|first| first == word))
-    }
-
     /// The most words in a phrase.
     pub(crate) fn longest_phrase(&self) -> usize {
         self.longest_phrase
@@ -314,7 +290,6 @@ impl File {
                 .get("week_start")
                 .map(|value| text(value).ok_or_else(|| wrong_type("week_start", "a string", value)))
                 .transpose()?,
-            prepositions: list(&table, "prepositions")?,
             joiners: list(&table, "joiners")?,
             numbers: section(&table, "numbers", "a whole number", count)?,
             units: section(&table, "units", "a string", text)?,
@@ -458,12 +433,24 @@ mod tests {
     }
 
     #[test]
+    fn added_phrases_win_over_a_preposition() {
+        let en = Language::for_locale("en").unwrap();
+        let custom = en
+            .extend("[phrases]\n\"winter holiday\" = \"week(8..9)\"")
+            .unwrap();
+        let query = "from the winter holiday";
+        let found = custom.detect(query);
+        assert_eq!(found.len(), 1);
+        assert_eq!(&query[found[0].span.clone()], "winter holiday");
+        assert_eq!(found[0].clause.to_string(), "week(8..9)");
+    }
+
+    #[test]
     fn extends_every_section() {
         let nb = Language::for_locale("nb").unwrap();
         let custom = nb
             .extend(
                 r#"
-                prepositions = ["etter"]
                 joiners = ["og"]
 
                 [numbers]
@@ -482,7 +469,6 @@ mod tests {
             .unwrap();
 
         for (query, expected) in [
-            ("etter jul", Some(("etter jul", "date(12-24..12-26)"))),
             (
                 "juni og 2020",
                 Some(("juni og 2020", "month(6) from year(2020)")),
@@ -540,10 +526,6 @@ mod tests {
             (
                 "[numbers]\n\"en\" = -1",
                 "numbers \"en\": expected a whole number, found integer",
-            ),
-            (
-                "prepositions = \"i\"",
-                "prepositions: expected a list, found string",
             ),
             ("phrases = 3", "phrases: expected a table, found integer"),
         ] {

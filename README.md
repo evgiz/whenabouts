@@ -103,7 +103,7 @@ let en = Language::for_locale("en").unwrap();
 // Extend with a custom phrase
 let en_custom = en.extend(r#"
   [phrases]
-  "winter holiday{,s}" = "week(8..9)"
+  "{,from the }winter holiday{,s}" = "week(8..9)"
 "#).unwrap();
 
 // Use the language to parse
@@ -112,9 +112,8 @@ assert_eq!(parsed.rest(), "pictures");
 
 // Load a fully custom language
 let custom = Language::from_toml(r#"
-  prepositions = ["in"]
   [phrases]
-  "yesteryear" = "ago(year, 1)"
+  "{,in }yesteryear" = "ago(year, 1)"
 "#).unwrap();
 
 let parsed = custom.parse("songs in yesteryear");
@@ -125,7 +124,7 @@ assert_eq!(parsed.rest(), "songs");
 ## Configuration files
 
 To configure a new language, create a TOML file that binds
-phrases, units, numbers, prepositions and similar to whenabouts clauses.
+phrases, units, numbers and similar to whenabouts clauses. Prepositions are written into the phrases.
 
 ```toml
 [phrases]
